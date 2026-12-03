@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: cloud9-fearless-scout
+    runtime: docker
+    dockerfilePath: ./cloud9_fearless_scout/Dockerfile
+    dockerContext: ./cloud9_fearless_scout
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: PORT
+        value: "8000"
