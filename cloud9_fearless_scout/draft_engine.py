@@ -115,7 +115,27 @@ def build_scouting_report(series_detail: dict[str, Any]) -> dict[str, Any]:
     grub_share = round(100.0 * c9_grubs / max(c9_grubs + tl_grubs, 1), 1)
     drake_share = round(100.0 * c9_drakes / max(c9_drakes + tl_drakes, 1), 1)
 
-    # Identify highest-pressure opponent role from Fearless CPSI
+    # Compute Game-by-Game Fearless Pool Attrition Curve (Game 1 -> Current Game)
+    attrition_curve: list[dict[str, Any]] = []
+    cur_g = int(series_detail.get("current_game_number", len(games) + 1))
+    for g_step in range(1, cur_g + 1):
+        sub_lock = extract_fearless_lockouts(series_detail, up_to_game=g_step)
+        sub_stress = compute_pool_stress(series_detail, set(sub_lock["locked_champions"]))
+        blue_rem = sum(r["remaining_count"] for r in sub_stress["blue"]["roles"])
+        red_rem = sum(r["remaining_count"] for r in sub_stress["red"]["roles"])
+        attrition_curve.append(
+            {
+                "game_number": g_step,
+                "locked_count": sub_lock["locked_count"],
+                "blue_remaining": blue_rem,
+                "red_remaining": red_rem,
+                "blue_avg_cpsi": sub_stress["blue"]["avg_cpsi"],
+                "red_avg_cpsi": sub_stress["red"]["avg_cpsi"],
+            }
+        )
+
+    blue_short = pool_stress["blue"]["short_name"]
+    red_short = pool_stress["red"]["short_name"]
     red_roles = sorted(pool_stress["red"]["roles"], key=lambda r: r["cpsi"], reverse=True)
     top_target = red_roles[0] if red_roles else None
 
@@ -123,17 +143,17 @@ def build_scouting_report(series_detail: dict[str, Any]) -> dict[str, Any]:
         {
             "severity": "HIGH",
             "tag": "OBJECTIVE TEMPO",
-            "headline": f"C9 dominates early Voidgrubs ({grub_share}% share: {c9_grubs}-{tl_grubs}) with +{avg_gd15} avg GD@15.",
+            "headline": f"{blue_short} controls early Voidgrubs ({grub_share}% share: {c9_grubs}-{tl_grubs}) with {avg_gd15:+d} avg GD@15.",
             "action": "Prioritize level-6 skirmish jungle + prio mid to lock first 3 Grubs before 6:30 and snowball side-lane towers.",
         },
         {
             "severity": "HIGH",
             "tag": "FEARLESS PINCH",
             "headline": (
-                f"Target {pool_stress['red']['short_name']} {top_target['role']} ({top_target['player']}): "
+                f"Target {red_short} {top_target['role']} ({top_target['player']}): "
                 f"CPSI {top_target['cpsi']}/100 ({top_target['remaining_count']} comfort picks left)."
                 if top_target
-                else "Monitor opponent comfort pool exhaustion entering Game 4."
+                else f"Monitor {red_short} comfort pool exhaustion entering Game {cur_g}."
             ),
             "action": (
                 f"Ban 1-2 of {', '.join(top_target['remaining_champions'][:2])} in Phase 1 to force an off-meta comfort drop."
@@ -144,7 +164,7 @@ def build_scouting_report(series_detail: dict[str, Any]) -> dict[str, Any]:
         {
             "severity": "MEDIUM",
             "tag": "LOSS PATTERN (G2)",
-            "headline": f"Vision dips in losses (G2: 2.95 vs TL 3.55 VPM) when bot-side wave priority is conceded pre-Dragon.",
+            "headline": f"Vision dips in losses ({blue_short} avg {c9_vpm} vs {red_short} {tl_vpm} VPM) when bot-side wave priority is conceded pre-Dragon.",
             "action": "Pair scaling Bot carry with river-control Support (Braum/Leona/PoppySup) if drafting weakside Bot.",
         },
     ]
@@ -155,7 +175,7 @@ def build_scouting_report(series_detail: dict[str, Any]) -> dict[str, Any]:
         "tournament": series_detail["tournament"],
         "format": series_detail["format"],
         "patch": series_detail["patch"],
-        "current_game_number": series_detail["current_game_number"],
+        "current_game_number": cur_g,
         "data_source": series_detail["data_source"],
         "teams": series_detail["teams"],
         "macro_kpis": {
@@ -172,6 +192,7 @@ def build_scouting_report(series_detail: dict[str, Any]) -> dict[str, Any]:
         "games": games,
         "fearless_lockouts": lockouts,
         "pool_stress": pool_stress,
+        "pool_attrition_curve": attrition_curve,
         "coach_callouts": callouts,
     }
 

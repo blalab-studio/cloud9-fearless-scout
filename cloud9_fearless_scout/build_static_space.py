@@ -1,9 +1,8 @@
-"""Build a zero-sleep, zero-login Static Space bundle (Hugging Face Spaces / GitHub Pages).
+"""Build a zero-sleep, zero-login Static Space bundle (v2: all 5 Pro Bo5 series + interactive Fearless Draft).
 
-Embeds the deterministic Cloud9 vs Team Liquid Bo5 Fearless Draft fixture and
-pure-JS mirror of `draft_engine.py` into a self-contained `index.html`, while
-preserving the exact verbatim Riot Games legal disclaimer and Powered by GRID
-attribution.
+Embeds all 5 deterministic Pro-Esports Bo5 Fearless Draft fixtures (including Game 5 Silver Scrapes
+with 40 locked champions) and a pure-JS mirror of `draft_engine.py` into a self-contained `index.html`,
+preserving the exact verbatim Riot Games legal disclaimer and Powered by GRID attribution.
 """
 
 from __future__ import annotations
@@ -24,15 +23,23 @@ BASE_DIR = Path(__file__).resolve().parent
 def build_static_bundle(out_dir: Path) -> Path:
     src_html = (BASE_DIR / "app_dashboard.html").read_text(encoding="utf-8")
     series_list = get_offline_series_list()
-    series_detail = get_offline_series_detail()
-    scouting = build_scouting_report(series_detail)
+    series_details = {s["series_id"]: get_offline_series_detail(s["series_id"]) for s in series_list}
+    scoutings = {sid: build_scouting_report(det) for sid, det in series_details.items()}
+    champions_payload = {
+        "count": len(CHAMPION_META),
+        "champions": [
+            {"name": name, **meta}
+            for name, meta in sorted(CHAMPION_META.items(), key=lambda kv: (kv[1]["role"], kv[0]))
+        ],
+    }
 
     shim = (
         "\n  <script>\n"
         f"    const STATIC_CHAMPION_META = {json.dumps(CHAMPION_META)};\n"
+        f"    const STATIC_CHAMPIONS_LIST = {json.dumps(champions_payload)};\n"
         f"    const STATIC_SERIES_LIST = {json.dumps(series_list)};\n"
-        f"    const STATIC_SERIES_DETAIL = {json.dumps(series_detail)};\n"
-        f"    const STATIC_SCOUTING = {json.dumps(scouting)};\n"
+        f"    const STATIC_SERIES_DETAILS = {json.dumps(series_details)};\n"
+        f"    const STATIC_SCOUTINGS = {json.dumps(scoutings)};\n"
         """    const STATIC_ROLES = ["TOP", "JGL", "MID", "BOT", "SUP"];
 
     function _scoreComp(picks, oppPicks) {
@@ -60,10 +67,10 @@ def build_static_bundle(out_dir: Path) -> Path:
       return {early:+early.toFixed(1), scaling:+scaling.toFixed(1), engage:+engage.toFixed(1), synergy_bonus:+synB.toFixed(1), counter_bonus:+cntB.toFixed(1), damage_balance:+dmgBal.toFixed(1), total};
     }
 
-    function _computePoolStress(unavailableSet) {
+    function _computePoolStress(detail, unavailableSet) {
       const out = {};
       for (const side of ["blue", "red"]) {
-        const team = STATIC_SERIES_DETAIL.teams[side];
+        const team = detail.teams[side];
         const roles = [], vals = [];
         for (const role of STATIC_ROLES) {
           const info = team.roster[role];
@@ -81,9 +88,12 @@ def build_static_bundle(out_dir: Path) -> Path:
     }
 
     function _simulateStatic(req) {
+      const sid = req.series_id || STATIC_SERIES_LIST[0].series_id;
+      const detail = STATIC_SERIES_DETAILS[sid] || STATIC_SERIES_DETAILS[STATIC_SERIES_LIST[0].series_id];
+      const scouting = STATIC_SCOUTINGS[sid] || STATIC_SCOUTINGS[STATIC_SERIES_LIST[0].series_id];
       const side = (req.target_side || "blue").toLowerCase();
       const role = (req.target_role || "MID").toUpperCase();
-      const lockedSet = new Set(STATIC_SCOUTING.fearless_lockouts.locked_champions);
+      const lockedSet = new Set(scouting.fearless_lockouts.locked_champions);
       const bansSet = new Set(req.current_bans || []);
       const blueList = req.blue_picks || [];
       const redList = req.red_picks || [];
@@ -97,9 +107,9 @@ def build_static_bundle(out_dir: Path) -> Path:
       const opp = side === "blue" ? redList : blueList;
       const baseA = _scoreComp(ally, opp), baseO = _scoreComp(opp, ally);
       const baseWP = +(50 + Math.max(-22, Math.min(22, (baseA.total - baseO.total) * 0.85))).toFixed(1);
-      const roleInfo = STATIC_SERIES_DETAIL.teams[side].roster[role];
+      const roleInfo = detail.teams[side].roster[role];
       const comfort = new Set(roleInfo.comfort_pool);
-      const oppComfort = new Set(STATIC_SERIES_DETAIL.teams[side === "blue" ? "red" : "blue"].roster[role].comfort_pool);
+      const oppComfort = new Set(detail.teams[side === "blue" ? "red" : "blue"].roster[role].comfort_pool);
       const cands = [];
       for (const [champ, meta] of Object.entries(STATIC_CHAMPION_META)) {
         if (meta.role !== role || taken.has(champ)) continue;
@@ -118,8 +128,8 @@ def build_static_bundle(out_dir: Path) -> Path:
       }
       cands.sort((a, b) => b.composite_score - a.composite_score);
       return {
-        series_id: STATIC_SERIES_DETAIL.series_id,
-        game_number: 4,
+        series_id: detail.series_id,
+        game_number: detail.current_game_number || 4,
         target_side: side,
         target_role: role,
         legal_draft: violations.length === 0,
@@ -130,7 +140,9 @@ def build_static_bundle(out_dir: Path) -> Path:
         blue_picks: blueList,
         red_picks: redList,
         baseline_win_prob_pct: baseWP,
-        pool_stress: _computePoolStress(taken),
+        blue_composition: _scoreComp(blueList, redList),
+        red_composition: _scoreComp(redList, blueList),
+        pool_stress: _computePoolStress(detail, taken),
         recommendations: cands.slice(0, req.top_k || 5),
         available_role_pool_count: cands.length,
       };
@@ -142,11 +154,16 @@ def build_static_bundle(out_dir: Path) -> Path:
       if (u === "/api/health") {
         return new Response(JSON.stringify({status:"ok", data_mode:"offline_fixture", login_required:false, attribution:"Powered by GRID"}), {status:200, headers:{"Content-Type":"application/json"}});
       }
+      if (u === "/api/champions") {
+        return new Response(JSON.stringify(STATIC_CHAMPIONS_LIST), {status:200, headers:{"Content-Type":"application/json"}});
+      }
       if (u === "/api/series") {
         return new Response(JSON.stringify({data_source:"offline_fixture", series: STATIC_SERIES_LIST}), {status:200, headers:{"Content-Type":"application/json"}});
       }
       if (u.startsWith("/api/series/") && u.endsWith("/scouting")) {
-        return new Response(JSON.stringify(STATIC_SCOUTING), {status:200, headers:{"Content-Type":"application/json"}});
+        const sid = decodeURIComponent(u.slice("/api/series/".length, -"/scouting".length));
+        const sc = STATIC_SCOUTINGS[sid] || STATIC_SCOUTINGS[STATIC_SERIES_LIST[0].series_id];
+        return new Response(JSON.stringify(sc), {status:200, headers:{"Content-Type":"application/json"}});
       }
       if (u === "/api/fearless/simulate") {
         const body = JSON.parse((opts && opts.body) || "{}");
@@ -188,4 +205,4 @@ def build_static_bundle(out_dir: Path) -> Path:
 if __name__ == "__main__":
     dst = Path(r"c:\Users\kelvi\Downloads\HUNT\hf-space-cloud9-static")
     build_static_bundle(dst)
-    print("BUILT STATIC SPACE:", [p.name for p in sorted(dst.iterdir())], "index.html:", (dst / "index.html").stat().st_size, "bytes")
+    print("BUILT STATIC SPACE v2:", [p.name for p in sorted(dst.iterdir())], "index.html:", (dst / "index.html").stat().st_size, "bytes")

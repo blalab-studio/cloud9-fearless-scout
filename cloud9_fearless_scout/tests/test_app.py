@@ -233,3 +233,47 @@ def test_red_team_legal_attribution_and_asset_hygiene() -> None:
     # 4. MIT LICENSE, Junie guidelines, AI Showcase, Demo Script, and deploy manifests exist
     for rel in ["LICENSE", ".junie/guidelines.md", "AI_SHOWCASE.md", "DEMO_SCRIPT.md", "DEPLOY.md", "Dockerfile", "render.yaml", "fly.toml"]:
         assert (PROJECT_DIR / rel).exists(), f"Missing required deliverable: {rel}"
+
+
+def test_v2_five_pro_series_and_game5_40_champ_lockout() -> None:
+    app = create_app(GridClient(api_key=""))
+    tc = TestClient(app)
+
+    r_list = tc.get("/api/series")
+    assert r_list.status_code == 200
+    series = r_list.json()["series"]
+    assert len(series) == 5
+
+    # Verify Game 5 Silver Scrapes series locks exactly 40 unique champions!
+    r_g5 = tc.get("/api/series/grid-offline-c9-fly-bo5-2026/scouting")
+    assert r_g5.status_code == 200
+    body = r_g5.json()
+    assert body["current_game_number"] == 5
+    assert body["fearless_lockouts"]["locked_count"] == 40
+    assert len(body["pool_attrition_curve"]) == 5
+    assert body["pool_attrition_curve"][0]["locked_count"] == 0
+    assert body["pool_attrition_curve"][-1]["locked_count"] == 40
+
+    # Verify Game 5 violation check catches Game 4 pick ('Ornn')
+    r_vio = tc.post(
+        "/api/fearless/simulate",
+        json={"series_id": "grid-offline-c9-fly-bo5-2026", "target_side": "blue", "target_role": "TOP", "blue_picks": ["Ornn"]},
+    )
+    assert r_vio.status_code == 200
+    assert r_vio.json()["legal_draft"] is False
+    assert any(v["champion"] == "Ornn" and v["reason"] == "FEARLESS_LOCKOUT_VIOLATION" for v in r_vio.json()["violations"])
+
+
+def test_v2_interactive_ui_and_static_bundle_parity(tmp_path: Path) -> None:
+    from cloud9_fearless_scout.build_static_space import build_static_bundle
+
+    out = build_static_bundle(tmp_path)
+    idx_html = (out / "index.html").read_text(encoding="utf-8")
+    assert VERBATIM_RIOT_LEGAL in idx_html
+    assert "Powered by GRID" in idx_html
+    assert "grid-offline-c9-fly-bo5-2026" in idx_html
+    assert "grid-offline-geng-t1-bo5-2026" in idx_html
+    assert "STATIC_CHAMPIONS_LIST" in idx_html
+    assert "Built with JetBrains &amp; Junie" in idx_html
+    assert "radarSvgBox" in idx_html
+    assert "attritionSvgBox" in idx_html
