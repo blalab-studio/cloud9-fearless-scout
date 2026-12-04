@@ -19,7 +19,7 @@
 - **Public Demo Video (< 3:00, exact length 2:38):**  
   `https://youtu.be/TDqwwXmeomA`
 - **Public Repository URL:**  
-  *(Recommended: push `cloud9_fearless_scout/` contents to a dedicated public GitHub repo `https://github.com/blalab-studio/cloud9-fearless-scout` with root MIT `LICENSE`, keeping `blalab-studio/bounty-sprint` private!)*
+  `https://github.com/blalab-studio/cloud9-fearless-scout`
 - **Built With:** `python`, `fastapi`, `graphql`, `grid-esports-api`, `httpx`, `pytest`, `docker`, `jetbrains`, `junie`, `huggingface-spaces`
 
 ---
@@ -42,7 +42,7 @@ In League of Legends best-of-five **Hard Fearless Draft**, every champion picked
    - Hosted live on Hugging Face Static Spaces (`https://blablastudio-cloud9-fearless-scout.static.hf.space/index.html`) alongside full Docker / Render / Fly.io deployment manifests for the FastAPI backend.
 
 ### How We Built It (Best AI-Powered Workflow Story — JetBrains & Junie)
-We anchored the project around **`.junie/guidelines.md`** inside JetBrains IDE + Junie. Rather than ad-hoc prompting, we specified module boundaries, two-stage GRID GraphQL contracts, Hard Fearless invariants, and verbatim Riot legal requirements upfront and paired every invariant with automated `pytest` tests (`6/6` passing in `0.27s`, including `httpx.MockTransport` 2-stage GRID tests and automated legal/asset hygiene scans). See `AI_SHOWCASE.md` in the repository for detailed evidence and diffs.
+We anchored the project around **`.junie/guidelines.md`** inside JetBrains IDE + Junie. Rather than ad-hoc prompting, we specified module boundaries, two-stage GRID GraphQL contracts, Hard Fearless invariants, and verbatim Riot legal requirements upfront and paired every invariant with automated `pytest` tests (`8/8` passing, including `httpx.MockTransport` 2-stage GRID tests and automated legal/asset hygiene scans). See `AI_SHOWCASE.md` in the repository for detailed evidence and diffs.
 
 ### Attribution & Legal Disclaimer
 **Powered by GRID.** MIT Licensed.
@@ -57,5 +57,5 @@ Cloud9 Fearless Scout isn't endorsed by Riot Games and doesn't reflect the views
 - [x] Zero unlicensed Riot art/CDN links or copyrighted music.
 - [x] Live zero-login public URL verified HTTP 200 (`https://blablastudio-cloud9-fearless-scout.static.hf.space/index.html`).
 - [x] Public `< 3:00` YouTube demo published (`https://youtu.be/TDqwwXmeomA`, `2:38`).
-- [x] MIT `LICENSE`, `.junie/guidelines.md`, `AI_SHOWCASE.md`, and `6/6 pytest` passing.
-- [ ] *(Optional 2-minute boost for `$1,000` JetBrains bonus)* Capture 2 screenshots inside PyCharm/IntelliJ + Junie (`01_junie_guidelines_and_task.png`, `02_jetbrains_git_diff_and_pytest.png`) and publish clean standalone public GitHub repo `blalab-studio/cloud9-fearless-scout`.
+- [x] MIT `LICENSE`, `.junie/guidelines.md`, `AI_SHOWCASE.md`, and `8/8 pytest` passing.
+- [x] Clean standalone public GitHub repository published at `https://github.com/blalab-studio/cloud9-fearless-scout`.

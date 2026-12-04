@@ -40,10 +40,10 @@ Run locally in PyCharm terminal (`pytest -v cloud9_fearless_scout/tests/`):
 
 ---
 
-## 3. Pre-Submission Screenshot Checklist (Capture in JetBrains IDE Before Devpost Submit)
+## 3. Live Demo & Repository Links
 
-> **Action for Kaho before final Devpost submission:** Open `c:\Users\kelvi\Downloads\HUNT\bounty-sprint\cloud9_fearless_scout` in PyCharm / IntelliJ IDEA (with Junie plugin enabled), take 3 clean screenshots, save them under `cloud9_fearless_scout/docs/screenshots/`, and embed them below:
-
-1. **`docs/screenshots/01_junie_guidelines_and_task.png`** — JetBrains IDE showing `.junie/guidelines.md` open alongside a real Junie task prompt/response refining `draft_engine.py` or `tests/test_app.py`.
-2. **`docs/screenshots/02_jetbrains_git_diff_and_pytest.png`** — JetBrains IDE Git Diff view + green `pytest` tool window showing all tests passing (including Fearless lockout & Riot compliance checks).
-3. **`docs/screenshots/03_live_dashboard_warroom.png`** — Live public hosted URL showing the Cloud9 vs Team Liquid Game 4 Fearless Draft simulation and compliant footer.
+- **Live Zero-Login Static Space:** https://blablastudio-cloud9-fearless-scout.static.hf.space/index.html
+- **Public GitHub Repository:** https://github.com/blalab-studio/cloud9-fearless-scout
+- **Public 2:38 Demo Video:** https://youtu.be/TDqwwXmeomA
+- **Live War-Room Screenshot:** `cloud9_fearless_scout/docs/screenshots/03_live_dashboard_warroom.png`
+- **Automated Test Suite:** `8/8 pytest` passing (`pytest -v cloud9_fearless_scout/tests/`)

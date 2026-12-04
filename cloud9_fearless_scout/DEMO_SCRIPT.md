@@ -10,7 +10,7 @@
 ## Shot-by-Shot Script (2:45 Total)
 
 ### [0:00 – 0:20] Hook: The Hard Fearless Draft Coaching Problem
-- **Visual:** Open the live public URL (`https://<your-public-url>/`) in an incognito browser window showing zero login and instant load of the Cloud9 Fearless Scout dashboard.
+- **Visual:** Open the live public URL (`https://blablastudio-cloud9-fearless-scout.static.hf.space/index.html`) in an incognito browser window showing zero login and instant load of the Cloud9 Fearless Scout dashboard.
 - **Narration:**  
   *"In League of Legends Bo5 Hard Fearless Draft, every champion picked by either team is permanently locked out for the rest of the series. By Game 4, 30 champions are gone—and coaches have under 60 seconds between games to spot comfort-pool collapse and call Phase 1 bans. Meet Cloud9 Fearless Scout, built for Cloud9 x JetBrains Hackathon 2026."*
 

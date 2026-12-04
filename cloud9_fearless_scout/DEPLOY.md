@@ -4,8 +4,13 @@ Judges for **Cloud9 x JetBrains Hackathon 2026** require a **live, zero-login pu
 
 ---
 
-## Option 1 (Fastest — 2 Minutes): Render Web Service
-1. Push branch `feat/cloud9-fearless-scout` (or merge to a dedicated public hackathon submission repo with MIT `LICENSE` at root).
+## Live Hosted Deployment (Zero-Sleep Static Space)
+- **Live Zero-Login Public URL (Active Through Feb 3, 2027):** https://blablastudio-cloud9-fearless-scout.static.hf.space/index.html
+- **Hugging Face Space:** https://huggingface.co/spaces/blablastudio/cloud9-fearless-scout
+- Built via `python cloud9_fearless_scout/build_static_space.py` — serves the full deterministic Fearless Draft engine & 5 Pro Bo5 scenarios purely in-browser with zero cold starts and zero login required.
+
+## Option 1 (Full FastAPI + Live 2-Stage GRID Backend): Render Web Service
+1. Deploy directly from https://github.com/blalab-studio/cloud9-fearless-scout.
 2. On https://dashboard.render.com -> **New + -> Blueprint** (or **Web Service** -> Docker):
    - Root / Docker Context: `cloud9_fearless_scout`
    - Dockerfile Path: `cloud9_fearless_scout/Dockerfile`
@@ -15,7 +20,7 @@ Judges for **Cloud9 x JetBrains Hackathon 2026** require a **live, zero-login pu
    - `GET https://<your-app>.onrender.com/` -> returns full War-Room Dashboard HTML
    - `GET https://<your-app>.onrender.com/api/health` -> `{"status":"ok","login_required":false,...}`
 
-## Option 2 (Always-On, Zero Cold Starts): Fly.io
+## Option 2 (Always-On FastAPI): Fly.io
 ```bash
 cd cloud9_fearless_scout
 fly launch --copy-config --no-deploy
@@ -24,13 +29,13 @@ fly deploy
 ```
 `fly.toml` sets `auto_stop_machines = "off"` and `min_machines_running = 1` so judges never wait on cold starts.
 
-## Option 3 (Free Zero-Sleep Alternative): Hugging Face Spaces (Docker)
+## Option 3 (FastAPI Docker Space): Hugging Face Spaces (Docker)
 1. Create a new **Docker Space** (Public, Blank template).
 2. Set `app_port: 7860` in Space `README.md` YAML frontmatter and set env `PORT=7860` (our `Dockerfile` respects `${PORT:-8000}`).
 3. Push `cloud9_fearless_scout/` contents to the Space repo.
 
-## Pre-Submission Uptime Checklist (Through Feb 3, 2027)
-- [ ] Public URL loads `/` in an incognito browser with **zero login prompt**.
-- [ ] `/api/health` returns HTTP 200 and `"login_required": false`.
-- [ ] Footer displays verbatim Riot Games legal disclaimer and `"Powered by GRID"`.
-- [ ] Paste the live public URL into `README.md` and the Devpost submission form.
+## Verified Uptime Checklist (Through Feb 3, 2027)
+- [x] Live static URL (`https://blablastudio-cloud9-fearless-scout.static.hf.space/index.html`) loads in an incognito browser with **zero login prompt** and zero cold start.
+- [x] Full FastAPI server (`server.py`) verified with `8/8 pytest` including `/api/health` returning HTTP 200 and `"login_required": false`.
+- [x] Footer displays verbatim Riot Games legal disclaimer, `"Powered by GRID"`, and clickable links to GitHub & Demo Video.
+- [x] Live public URL and Demo Video (`https://youtu.be/TDqwwXmeomA`) linked in `README.md`, Hugging Face Space, and Devpost.
