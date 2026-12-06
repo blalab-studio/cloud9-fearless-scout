@@ -1,43 +1,51 @@
-﻿# Cloud9 Fearless Scout
+﻿# Cloud9 Fearless Scout (v3 Pro-Coach)
 
-**League of Legends Macro Scouting & Hard Fearless Draft Coach Workbench**  
+[![Live Demo](https://img.shields.io/badge/Live_Demo-HF_Static_Space-00AEEF?style=for-the-badge&logo=huggingface)](https://blablastudio-cloud9-fearless-scout.static.hf.space/index.html)
+[![Demo Video](https://img.shields.io/badge/Demo_Video-2%3A38_YouTube-FF0000?style=for-the-badge&logo=youtube)](https://youtu.be/TDqwwXmeomA)
+[![Tests](https://img.shields.io/badge/Pytest_Suite-18%2F18_Passing-22C55E?style=for-the-badge)](./cloud9_fearless_scout/tests/test_app.py)
+[![License: MIT](https://img.shields.io/badge/License-MIT-A855F7?style=for-the-badge)](./LICENSE)
+
+**League of Legends Macro Scouting, Real-Time Win-Prob Engine & Hard Fearless Lockout Forecaster**  
 Built for the **Cloud9 x JetBrains Hackathon 2026** (Category 2: LoL Macro Scouting & Fearless Draft + Best AI-Powered Workflow Story).
 
 **Powered by GRID** • MIT Licensed • Zero-Login Public Web App
 
 ---
 
-## Live Hosted Demo (Zero Login)
-- **Public Direct URL:** https://blablastudio-cloud9-fearless-scout.static.hf.space/index.html
+## Live Hosted Demo & Official Links
+- **Public Direct URL (Zero Login, Zero Cold Start):** https://blablastudio-cloud9-fearless-scout.static.hf.space/index.html
 - **Hugging Face Space:** https://huggingface.co/spaces/blablastudio/cloud9-fearless-scout *(zero-sleep Static Space, active through Feb 3, 2027)*
-- **Demo Video (< 3:00):** https://youtu.be/TDqwwXmeomA *(2:38 Public YouTube Demo — see [DEMO_SCRIPT.md](DEMO_SCRIPT.md))*
+- **Demo Video (2:38, < 3:00):** https://youtu.be/TDqwwXmeomA *(see [DEMO_SCRIPT.md](DEMO_SCRIPT.md))*
 - **AI Workflow Story ($1,000 Bonus):** See [AI_SHOWCASE.md](AI_SHOWCASE.md)
 
 ---
 
-## Key Capabilities
-1. **Official 2-Stage GRID GraphQL Pipeline (`grid_client.py`)**
+## Key Capabilities (v3 Pro-Coach)
+
+1. **Official 2-Stage GRID GraphQL Pipeline (`cloud9_fearless_scout/grid_client.py`)**
    - **Stage 1 — Central Data API** (`https://api-op.grid.gg/central-data/graphql`): discovers League of Legends (`titleId: 3`) pro series, teams, and tournaments.
    - **Stage 2 — Live Data Feed Series State API** (`https://api-op.grid.gg/live-data-feed/series-state/graphql`): retrieves per-game draft actions (picks/bans), gold differentials, and objective control telemetry.
-   - **Zero-Failure Offline Resilience:** Reads `GRID_API_KEY` solely from environment variables (`os.getenv("GRID_API_KEY")`). When unset or unreachable, automatically falls back to a deterministic **Cloud9 Kia vs Team Liquid Honda Bo5 Fearless Draft** fixture (`Games 1–3` completed, entering `Game 4` with 30 globally locked champions).
-2. **Hard Fearless Draft Engine (`draft_engine.py`)**
-   - Strictly enforces global champion lockouts across Games 1–5 (zero previously picked champions can be drafted or recommended).
-   - Computes per-player **Champion Pool Stress Index (CPSI)** to pinpoint opponent comfort-pool pinches in Phase 1 bans.
-   - Evaluates damage-profile balance (AD/AP/Hybrid), teamfight synergy, direct lane/skirmish counters, and projected win-probability deltas.
-3. **Zero-Login War-Room Dashboard (`app_dashboard.html` + `server.py`)**
-   - Instant single-page coaching UI served at `/` with REST APIs (`/api/health`, `/api/series`, `/api/series/{id}/scouting`, `/api/fearless/simulate`).
-   - Built with pure HTML/CSS/JS and zero unlicensed third-party art or audio assets.
+   - **Zero-Failure Offline Resilience:** Reads `GRID_API_KEY` solely from environment variables (`os.getenv("GRID_API_KEY")`). When unset or unreachable, automatically falls back to 5 deterministic Pro Bo5 Fearless Draft fixtures (including **Cloud9 Kia vs Team Liquid Honda** Game 4 with 30 locked champions and **Cloud9 Kia vs FlyQuest** Game 5 Silver Scrapes with 40 locked champions).
+2. **Real-Time Draft Win-Probability & Comp-Archetype Engine (`cloud9_fearless_scout/draft_engine.py`)**
+   - Dynamically recomputes Blue vs Red Win Probability (`0–100%`), **Comp Archetype Tags** (`Hard Dive / Engage`, `Front-to-Back Scaling`, `Poke / Siege`, `1-3-1 Split-Push`), **Damage Profile Split** (`Physical / Magic / Hybrid`), **6-Axis Comp Radar** (`Early / Scaling / Engage / Peel / Waveclear / Synergy`), and **Lane Matchup Edges** on every pick, ban, or `Evaluate Draft` click.
+3. **Next-Game Hard-Fearless Lockout Forecaster ("What-If Stress Test")**
+   - Simulates committing current Game N picks permanently to the global lockout wall, projects remaining S-tier comfort picks by role for Game N+1 (`LOW / MEDIUM / CRITICAL` attrition risk), and surfaces concrete Phase-1 pinch bans to collapse the opponent's remaining comfort pool.
+4. **1-Click Export Coach Tactical Brief (`.md` + Printable HTML)**
+   - Generates a timestamped Bo5 Fearless Scouting & Draft Plan for the active draft state directly in the browser (download `.md`, copy Markdown, or open Printable HTML) and via FastAPI `POST /api/fearless/brief`.
+5. **Dual Deployment Clarity (FastAPI Live GRID Backend vs. Static HF Space)**
+   - **This GitHub Repository** contains the full FastAPI server (`server.py`), live 2-stage GRID GraphQL client (`grid_client.py`), Docker/Render/Fly.io deployment configs, `.junie/guidelines.md`, and `18/18 pytest` suite. (Root markdown docs mirror `cloud9_fearless_scout/` so both GitHub browsing and self-contained Docker builds under `cloud9_fearless_scout/` work seamlessly.)
+   - **The Hugging Face Static Space** hosts a zero-login, zero-cold-start static build generated by `cloud9_fearless_scout/build_static_space.py` with 1:1 pure-JS parity against `draft_engine.py` across all 5 Pro Bo5 series.
 
 ---
 
-## Quickstart (Local)
+## Quickstart (Local FastAPI + Live GRID Mode)
 
 ```bash
-cd cloud9_fearless_scout
-uv venv .venv && .venv\Scripts\activate   # or: source .venv/bin/activate
-uv pip install -r requirements.txt
+python -m venv .venv
+# Windows: .venv\Scripts\activate  |  macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
 
-# Optional: enable live GRID 2-stage GraphQL mode (otherwise runs offline Bo5 fixture)
+# Optional: enable live GRID 2-stage GraphQL mode (otherwise runs 5 offline Pro Bo5 fixtures)
 # export GRID_API_KEY="your-key-here"
 
 uvicorn cloud9_fearless_scout.server:app --host 0.0.0.0 --port 8000 --reload
@@ -45,10 +53,10 @@ uvicorn cloud9_fearless_scout.server:app --host 0.0.0.0 --port 8000 --reload
 
 Open `http://localhost:8000/` in your browser.
 
-## Running Tests
+## Running Tests (18/18 Passing)
 
 ```bash
-pytest -v cloud9_fearless_scout/tests/
+pytest -v
 ```
 
 ---
@@ -58,4 +66,3 @@ pytest -v cloud9_fearless_scout/tests/
 **Powered by GRID** — Esports data integration designed for the official GRID Central Data and Live Data Feed Series State GraphQL APIs.
 
 Cloud9 Fearless Scout isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
-

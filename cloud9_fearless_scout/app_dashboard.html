@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cloud9 Fearless Scout v2 — Interactive LoL Macro Scouting &amp; Hard Fearless Draft</title>
+  <title>Cloud9 Fearless Scout v3 — Pro-Coach LoL Macro Scouting &amp; Hard Fearless Draft</title>
   <style>
     :root {
       --bg: #070d17;
@@ -29,7 +29,7 @@
     }
     header {
       border-bottom: 1px solid var(--border);
-      background: rgba(7, 13, 23, 0.92);
+      background: rgba(7, 13, 23, 0.94);
       backdrop-filter: blur(8px);
       position: sticky;
       top: 0;
@@ -58,6 +58,7 @@
     .pill {
       padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 600;
       border: 1px solid var(--border); background: var(--panel); color: var(--text);
+      text-decoration: none;
     }
     .pill.c9 { border-color: var(--c9); background: var(--c9-dim); color: #7dd3fc; }
     .pill.grid { border-color: #38bdf8; color: #bae6fd; }
@@ -77,6 +78,7 @@
     button.primary:hover { filter: brightness(1.08); }
     button.danger-btn { border-color: rgba(239,68,68,0.6); background: rgba(239,68,68,0.14); color: #fca5a5; font-weight: 600; }
     button.ok-btn { border-color: rgba(34,197,94,0.6); background: rgba(34,197,94,0.16); color: #86efac; font-weight: 700; }
+    button.export-btn { border-color: rgba(168,85,247,0.65); background: rgba(168,85,247,0.16); color: #e9d5ff; font-weight: 700; }
     button.mode-active { border-color: var(--c9); background: var(--c9-dim); color: #7dd3fc; font-weight: 700; }
     button:hover { border-color: var(--c9); }
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(195px, 1fr)); gap: 12px; }
@@ -90,7 +92,7 @@
       margin: 0 0 12px; font-size: 14px; text-transform: uppercase; letter-spacing: 0.6px;
       color: #bae6fd; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
     }
-    .chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip-wrap { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
     .chip {
       padding: 4px 9px; border-radius: 6px; font-size: 12px; font-weight: 600;
       border: 1px solid var(--border); background: var(--panel-2);
@@ -98,6 +100,8 @@
     .chip.locked { border-color: rgba(239,68,68,0.55); background: rgba(239,68,68,0.15); color: #fca5a5; text-decoration: line-through; }
     .chip.blue { border-color: var(--c9); background: var(--c9-dim); color: #7dd3fc; }
     .chip.red { border-color: var(--tl); background: rgba(245,158,11,0.15); color: #fcd34d; }
+    .chip.ok { border-color: rgba(34,197,94,0.55); background: rgba(34,197,94,0.15); color: #86efac; }
+    .chip.purple { border-color: rgba(168,85,247,0.55); background: rgba(168,85,247,0.16); color: #e9d5ff; }
     .chip.ban { border-color: #64748b; color: #cbd5e1; opacity: 0.85; }
     .draft-board {
       display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px;
@@ -105,23 +109,51 @@
     }
     .draft-col-title { font-size: 11px; font-weight: 700; text-transform: uppercase; margin-bottom: 6px; }
     .champ-picker-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+
+    /* Fixed v3 champion grid: explicit row sizing, generous top padding & scroll-padding so top row never clips */
     .champ-grid {
-      display: grid; grid-template-columns: repeat(auto-fill, minmax(102px, 1fr)); gap: 6px;
-      max-height: 215px; overflow-y: auto; padding: 8px; background: #091222;
-      border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(106px, 1fr));
+      grid-auto-rows: minmax(48px, auto);
+      align-content: start;
+      gap: 7px;
+      max-height: 256px;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding: 12px 10px;
+      scroll-padding-top: 12px;
+      background: #091222;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 12px;
     }
     .champ-btn {
-      padding: 6px 7px; border-radius: 7px; text-align: left; font-size: 11.5px; line-height: 1.25;
-      border: 1px solid var(--border); background: var(--panel-2); color: var(--text); cursor: pointer;
+      min-height: 46px;
+      padding: 7px 8px;
+      border-radius: 7px;
+      text-align: left;
+      font-size: 11.5px;
+      line-height: 1.25;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
     }
-    .champ-btn:hover { border-color: var(--c9); transform: translateY(-1px); }
+    .champ-btn:hover {
+      border-color: var(--c9);
+      box-shadow: 0 0 0 1px var(--c9), 0 2px 8px rgba(0, 174, 239, 0.22);
+    }
     .champ-btn.is-locked {
       border-color: rgba(239,68,68,0.5); background: rgba(239,68,68,0.12); color: #fca5a5;
     }
     .champ-btn.is-blue { border-color: var(--c9); background: var(--c9-dim); color: #7dd3fc; }
     .champ-btn.is-red { border-color: var(--tl); background: rgba(245,158,11,0.16); color: #fcd34d; }
-    .champ-btn.is-ban { border-color: #475569; background: #1e293b; color: #94a3b8; opacity: 0.7; }
-    .champ-role-tag { font-size: 9.5px; color: var(--muted); display: block; }
+    .champ-btn.is-ban { border-color: #475569; background: #1e293b; color: #94a3b8; opacity: 0.72; }
+    .champ-role-tag { font-size: 9.5px; color: var(--muted); display: block; margin-top: 2px; }
     .violation-banner {
       display: none; padding: 10px 12px; border-radius: 9px; margin-bottom: 12px;
       background: rgba(239,68,68,0.18); border: 1px solid var(--danger); color: #fecaca;
@@ -133,17 +165,19 @@
       align-items: center; margin-bottom: 8px; font-size: 12.5px;
     }
     .bar-track { height: 9px; background: #0a1220; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
-    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.25s ease; }
+    .bar-fill { height: 100%; border-radius: 999px; transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
     .callout {
       border-left: 3px solid var(--c9); background: var(--panel-2);
       border-radius: 0 8px 8px 0; padding: 10px 12px; margin-bottom: 9px;
     }
-    .callout.HIGH { border-left-color: var(--danger); }
+    .callout.HIGH, .callout.CRITICAL { border-left-color: var(--danger); }
+    .callout.MEDIUM { border-left-color: var(--tl); }
+    .callout.LOW { border-left-color: var(--ok); }
     .callout-tag { font-size: 10.5px; font-weight: 700; color: #7dd3fc; letter-spacing: 0.5px; }
     .callout-head { font-size: 13px; font-weight: 700; margin: 3px 0; }
     .callout-act { font-size: 12px; color: var(--muted); }
     .sim-controls {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; margin-bottom: 10px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px; margin-bottom: 12px;
     }
     .field label { display: block; font-size: 10.5px; color: var(--muted); margin-bottom: 3px; text-transform: uppercase; }
     .field select, .field input { width: 100%; }
@@ -154,20 +188,75 @@
     .rec-name { font-size: 15px; font-weight: 800; color: #fff; }
     .rec-meta { font-size: 11.5px; color: var(--muted); }
     .rec-reasons { margin: 6px 0 0; padding-left: 18px; font-size: 12px; color: #cbd5e1; }
-    .wp-meter {
-      display: flex; align-items: center; gap: 12px; margin-bottom: 12px; padding: 10px 12px;
-      border-radius: 10px; background: #0a1426; border: 1px solid var(--border);
+
+    /* Live Draft Evaluation Panel + Flash Animation */
+    .eval-panel {
+      margin-bottom: 14px; padding: 14px; border-radius: 11px;
+      background: linear-gradient(180deg, #0b162a 0%, #091222 100%);
+      border: 1px solid var(--border);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
     }
+    @keyframes evalPulse {
+      0% { box-shadow: 0 0 0 0 rgba(0, 174, 239, 0.72); border-color: var(--c9); }
+      60% { box-shadow: 0 0 0 10px rgba(0, 174, 239, 0.08); border-color: #38bdf8; }
+      100% { box-shadow: 0 0 0 0 rgba(0, 174, 239, 0); border-color: var(--border); }
+    }
+    .eval-panel.eval-flash { animation: evalPulse 0.9s ease-out; }
+    .wp-split-bar {
+      display: flex; height: 14px; border-radius: 999px; overflow: hidden;
+      background: #0a1220; border: 1px solid var(--border); margin: 8px 0;
+    }
+    .wp-blue-fill { background: linear-gradient(90deg, #0284c7, var(--c9)); transition: width 0.4s ease; }
+    .wp-red-fill { background: linear-gradient(90deg, #d97706, var(--tl)); transition: width 0.4s ease; }
+    .eval-subgrid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px;
+    }
+    @media (max-width: 720px) { .eval-subgrid { grid-template-columns: 1fr; } }
+    .comp-box {
+      background: rgba(15, 25, 43, 0.85); border: 1px solid var(--border); border-radius: 8px; padding: 10px;
+      font-size: 12px;
+    }
+    .dmg-bar {
+      display: flex; height: 8px; border-radius: 999px; overflow: hidden; margin: 6px 0;
+      background: #0a1220; border: 1px solid var(--border);
+    }
+    .dmg-ad { background: #f97316; }
+    .dmg-ap { background: #38bdf8; }
+    .dmg-hyb { background: #a855f7; }
+
+    /* Forecaster & Toast */
+    .forecast-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    @media (max-width: 760px) { .forecast-grid { grid-template-columns: 1fr; } }
+    .pinch-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      padding: 8px 10px; border-radius: 8px; background: var(--panel-2); border: 1px solid var(--border);
+      font-size: 12px; margin-bottom: 6px;
+    }
+    .toast {
+      position: fixed; right: 20px; bottom: 20px; z-index: 90;
+      background: #0c223d; color: #e0f2fe; border: 1px solid var(--c9);
+      border-radius: 10px; padding: 11px 16px; font-size: 12.5px; font-weight: 600;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.48);
+      opacity: 0; transform: translateY(12px); pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      max-width: 440px;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
     .viz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
     @media (max-width: 760px) { .viz-grid { grid-template-columns: 1fr; } }
     .games-table { width: 100%; border-collapse: collapse; font-size: 12px; }
     .games-table th, .games-table td { text-align: left; padding: 8px 9px; border-bottom: 1px solid var(--border); }
     .games-table th { color: var(--muted); text-transform: uppercase; font-size: 11px; }
-    .jb-drawer {
+    .jb-drawer, .brief-drawer {
       display: none; background: linear-gradient(135deg, rgba(168,85,247,0.12), rgba(0,174,239,0.08));
       border: 1px solid rgba(168,85,247,0.45); border-radius: 12px; padding: 15px 18px;
     }
-    .jb-drawer.open { display: block; }
+    .jb-drawer.open, .brief-drawer.open { display: block; }
+    .brief-pre {
+      background: #060b14; color: #dbeafe; border: 1px solid var(--border); border-radius: 8px;
+      padding: 12px; font-size: 11.5px; max-height: 280px; overflow: auto; white-space: pre-wrap; margin: 10px 0 0;
+    }
     footer {
       max-width: 1360px; margin: 16px auto 30px; padding: 16px 20px; border-top: 1px solid var(--border);
       color: var(--muted); font-size: 12px; display: grid; gap: 8px;
@@ -181,15 +270,16 @@
       <div class="brand">
         <div class="brand-mark">C9</div>
         <div>
-          <h1>Cloud9 Fearless Scout <span style="font-size:12px;color:var(--c9);font-weight:700;">v2</span></h1>
-          <p>Interactive Multi-Series LoL Macro Scouting &amp; Hard Fearless Draft Workbench</p>
+          <h1>Cloud9 Fearless Scout <span style="font-size:12px;color:var(--c9);font-weight:700;">v3 Pro-Coach</span></h1>
+          <p>Interactive Multi-Series LoL Macro Scouting, Win-Prob Engine &amp; Hard Fearless Lockout Forecaster</p>
         </div>
       </div>
       <div class="badges">
         <span class="pill c9" id="dataModeBadge">Loading mode...</span>
         <span class="pill grid">Powered by GRID</span>
         <button class="pill jb" id="jbToggleBtn" type="button">Built with JetBrains &amp; Junie ▾</button>
-        <span class="pill">Zero-Login Public Demo</span>
+        <a class="pill" href="https://github.com/blalab-studio/cloud9-fearless-scout" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        <a class="pill" href="https://youtu.be/TDqwwXmeomA" target="_blank" rel="noopener noreferrer">2:38 Demo ↗</a>
       </div>
     </div>
   </header>
@@ -206,12 +296,12 @@
           <p style="margin:5px 0 0;color:#cbd5e1;">Enforces Hard Fearless lockout invariants, two-stage GRID GraphQL client separation (<code>central-data</code> → <code>series-state</code>), zero unlicensed Riot art/audio, and verbatim Riot legal footer.</p>
         </div>
         <div style="background:rgba(15,25,43,0.75);padding:10px 12px;border-radius:8px;border:1px solid var(--border);">
-          <strong style="color:#86efac;">2. Dual-Engine Architecture (FastAPI + Static Parity)</strong>
-          <p style="margin:5px 0 0;color:#cbd5e1;">Identical deterministic scoring across Python <code>draft_engine.py</code> and the zero-sleep Static Space JS mirror—tested across 5 Pro Bo5 series including Game 5 Silver Scrapes (40 locked champs).</p>
+          <strong style="color:#86efac;">2. Dual-Engine Parity (FastAPI + Static Space)</strong>
+          <p style="margin:5px 0 0;color:#cbd5e1;">Identical deterministic win-probability, comp-archetype, damage-profile, and next-game lockout forecasting across Python <code>draft_engine.py</code> and the zero-sleep Static Space JS engine.</p>
         </div>
         <div style="background:rgba(15,25,43,0.75);padding:10px 12px;border-radius:8px;border:1px solid var(--border);">
           <strong style="color:#fcd34d;">3. Verified Automated Test Suite</strong>
-          <p style="margin:5px 0 0;color:#cbd5e1;">8/8 <code>pytest</code> checks verifying mocked GRID HTTP transport, 30- &amp; 40-champion Fearless lockouts, <code>FEARLESS_LOCKOUT_VIOLATION</code> rejection, CPSI attrition curves, and legal compliance.</p>
+          <p style="margin:5px 0 0;color:#cbd5e1;">18/18 <code>pytest</code> checks verifying mocked GRID HTTP transport, 30- &amp; 40-champion lockouts, win-prob/archetype scoring, next-game lockout forecasts, coach brief exports, static JS syntax &amp; legal compliance.</p>
         </div>
       </div>
     </section>
@@ -219,13 +309,27 @@
     <section class="controls-bar">
       <div class="controls-left">
         <label for="seriesSelect" style="font-size:12px;color:var(--muted);font-weight:700;">PRO SERIES (5 Bo5s)</label>
-        <select id="seriesSelect" style="min-width:340px;"></select>
+        <select id="seriesSelect" style="min-width:320px;"></select>
         <button class="ok-btn" id="autoPickBtn" type="button">⚡ AI Auto-Pick Best Move</button>
         <button class="danger-btn" id="testViolationBtn" type="button">🧪 Test Lockout Guard</button>
         <button id="undoBtn" type="button">↩ Undo</button>
-        <button id="resetDraftBtn" type="button">↺ Reset Draft</button>
+        <button id="resetDraftBtn" type="button">↺ Reset</button>
+        <button class="export-btn" id="exportBriefBtn" type="button">📋 Export Series Prep Brief</button>
       </div>
       <div style="font-size:12px;color:var(--muted);" id="seriesMeta">Bo5 Fearless Draft</div>
+    </section>
+
+    <section class="brief-drawer" id="briefDrawer">
+      <h2 style="color:#e9d5ff;">
+        <span>Coach Tactical Series Prep Brief (Live Draft State)</span>
+        <div class="chip-wrap">
+          <button type="button" class="ok-btn" id="downloadBriefMdBtn">⬇ Download .md</button>
+          <button type="button" class="primary" id="printBriefHtmlBtn">🖨 Printable HTML</button>
+          <button type="button" id="copyBriefBtn">📄 Copy Markdown</button>
+          <button type="button" id="closeBriefBtn">✕ Close</button>
+        </div>
+      </h2>
+      <pre class="brief-pre" id="briefPreviewPre"></pre>
     </section>
 
     <section class="kpi-grid" id="kpiGrid"></section>
@@ -306,17 +410,27 @@
           </div>
         </div>
 
-        <div class="wp-meter" id="wpMeter">
-          <div>
-            <div style="font-size:11px;color:var(--muted);text-transform:uppercase;">Projected Win Prob</div>
-            <div style="font-size:22px;font-weight:800;" id="wpValue">--%</div>
-          </div>
-          <div style="flex:1;">
-            <div class="bar-track" style="height:12px;">
-              <div class="bar-fill" id="wpBar" style="width:50%;background:linear-gradient(90deg, var(--c9), #38bdf8);"></div>
+        <!-- LIVE DRAFT EVALUATION PANEL (Real-Time Win-Prob + Archetype + Damage + Lane Matchups) -->
+        <div class="eval-panel" id="liveEvalPanel">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+              <div style="font-size:11px;color:var(--muted);text-transform:uppercase;font-weight:700;">Live Draft Win-Probability &amp; Comp Evaluation</div>
+              <div style="display:flex;align-items:baseline;gap:10px;margin-top:2px;">
+                <span style="font-size:24px;font-weight:900;color:#7dd3fc;" id="wpValue">--%</span>
+                <span style="font-size:12px;color:var(--muted);" id="wpSplitLabel">Blue --% vs Red --%</span>
+                <span class="chip ok" id="wpDeltaBadge" style="font-size:11px;">Δ 0.0%</span>
+              </div>
             </div>
-            <div style="font-size:11.5px;color:var(--muted);margin-top:5px;" id="legalStatus">Draft legality verified</div>
+            <div style="font-size:11.5px;color:#86efac;font-weight:600;" id="legalStatus">Draft legality verified</div>
           </div>
+
+          <div class="wp-split-bar">
+            <div class="wp-blue-fill" id="wpBar" style="width:50%;"></div>
+            <div class="wp-red-fill" id="wpRedBar" style="width:50%;"></div>
+          </div>
+
+          <div class="eval-subgrid" id="compBreakdownGrid"></div>
+          <div id="laneMatchupsBar" class="chip-wrap" style="margin-top:10px;"></div>
         </div>
 
         <div id="recommendationsList"></div>
@@ -327,7 +441,7 @@
           <h2><span>Live Comp Identity Radar &amp; Pool Attrition</span></h2>
           <div class="viz-grid">
             <div>
-              <div style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:4px;">BLUE vs RED COMP RADAR</div>
+              <div style="font-size:11px;color:var(--muted);text-align:center;margin-bottom:4px;">BLUE vs RED 6-AXIS COMP RADAR</div>
               <div id="radarSvgBox"></div>
             </div>
             <div>
@@ -335,6 +449,15 @@
               <div id="attritionSvgBox"></div>
             </div>
           </div>
+        </div>
+
+        <!-- FEATURE 2: NEXT-GAME HARD-FEARLESS LOCKOUT FORECASTER -->
+        <div class="card" id="lockoutForecasterCard">
+          <h2>
+            <span>Next-Game Hard-Fearless Lockout Forecaster</span>
+            <span class="chip purple" id="forecastLockedBadge">What-If Stress Test</span>
+          </h2>
+          <div id="nextGameForecastBox"></div>
         </div>
 
         <div class="card">
@@ -374,9 +497,11 @@
     </section>
   </main>
 
+  <div class="toast" id="statusToast" role="status" aria-live="polite"></div>
+
   <footer>
     <div class="footer-meta">
-      <span>Cloud9 Fearless Scout v2 • Cloud9 x JetBrains Hackathon 2026 (Category 2)</span>
+      <span>Cloud9 Fearless Scout v3 Pro-Coach • Cloud9 x JetBrains Hackathon 2026 (Category 2)</span>
       <span>Powered by GRID • Built with JetBrains &amp; Junie • MIT Licensed</span>
     </div>
     <p style="margin:0;">
@@ -388,13 +513,32 @@
     let activeSeriesId = "grid-offline-c9-tl-bo5-2026";
     let activeScouting = null;
     let lastSim = null;
+    let prevBlueWinProb = 50.0;
     let allChampions = [];
     let clickMode = "blue";
     let roleFilter = "ALL";
     let draftHistory = [];
+    let toastTimer = null;
+
+    function escHtml(v) {
+      return String(v ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
 
     function parseCsv(val) {
       return val.split(",").map(s => s.trim()).filter(Boolean);
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("statusToast");
+      el.textContent = msg;
+      el.classList.add("show");
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
     }
 
     function pushHistory() {
@@ -411,10 +555,11 @@
         { label: "Early", b: blueComp.early || 50, r: redComp.early || 50 },
         { label: "Scaling", b: blueComp.scaling || 50, r: redComp.scaling || 50 },
         { label: "Engage", b: blueComp.engage || 50, r: redComp.engage || 50 },
-        { label: "Synergy", b: Math.min(100, 45 + (blueComp.synergy_bonus || 0) * 4.5), r: Math.min(100, 45 + (redComp.synergy_bonus || 0) * 4.5) },
-        { label: "Counter", b: Math.min(100, Math.max(15, 50 + (blueComp.counter_bonus || 0) * 4.5)), r: Math.min(100, Math.max(15, 50 + (redComp.counter_bonus || 0) * 4.5)) },
+        { label: "Peel", b: blueComp.peel || 50, r: redComp.peel || 50 },
+        { label: "Waveclear", b: blueComp.push_clear || 50, r: redComp.push_clear || 50 },
+        { label: "Synergy", b: Math.min(100, 48 + (blueComp.synergy_bonus || 0) * 4.2), r: Math.min(100, 48 + (redComp.synergy_bonus || 0) * 4.2) },
       ];
-      const cx = 110, cy = 96, R = 64;
+      const cx = 112, cy = 96, R = 62;
       const pt = (val, i) => {
         const ang = (-Math.PI / 2) + (i * 2 * Math.PI / dims.length);
         const rad = R * Math.max(0.12, Math.min(1.0, val / 100));
@@ -426,14 +571,14 @@
       }).join("");
       const axes = dims.map((d, i) => {
         const [x2, y2] = pt(100, i);
-        const [lx, ly] = pt(124, i);
+        const [lx, ly] = pt(126, i);
         return `<line x1="${cx}" y1="${cy}" x2="${x2}" y2="${y2}" stroke="#1e3150" stroke-width="1"/>` +
-               `<text x="${lx}" y="${ly}" fill="#8fa6c9" font-size="9.5" font-weight="700" text-anchor="middle" dominant-baseline="middle">${d.label}</text>`;
+               `<text x="${lx}" y="${ly}" fill="#8fa6c9" font-size="9" font-weight="700" text-anchor="middle" dominant-baseline="middle">${d.label}</text>`;
       }).join("");
       const bluePts = dims.map((d, i) => pt(d.b, i).join(",")).join(" ");
       const redPts = dims.map((d, i) => pt(d.r, i).join(",")).join(" ");
       document.getElementById("radarSvgBox").innerHTML = `
-        <svg viewBox="0 0 220 192" style="width:100%;height:auto;display:block;">
+        <svg viewBox="0 0 224 192" style="width:100%;height:auto;display:block;">
           ${gridRings}${axes}
           <polygon points="${redPts}" fill="rgba(245,158,11,0.22)" stroke="#f59e0b" stroke-width="2"/>
           <polygon points="${bluePts}" fill="rgba(0,174,239,0.28)" stroke="#00aeef" stroke-width="2"/>
@@ -463,8 +608,8 @@
           <polyline points="${rLine}" fill="none" stroke="#f59e0b" stroke-width="2.2"/>
           <polyline points="${bLine}" fill="none" stroke="#00aeef" stroke-width="2.4"/>
           ${xLabels}
-          <text x="${padL + 4}" y="12" fill="#7dd3fc" font-size="9" font-weight="700">● ${blueShort} Pool</text>
-          <text x="${padL + 84}" y="12" fill="#fcd34d" font-size="9" font-weight="700">● ${redShort} Pool</text>
+          <text x="${padL + 4}" y="12" fill="#7dd3fc" font-size="9" font-weight="700">● ${escHtml(blueShort)} Pool</text>
+          <text x="${padL + 84}" y="12" fill="#fcd34d" font-size="9" font-weight="700">● ${escHtml(redShort)} Pool</text>
         </svg>`;
     }
 
@@ -489,7 +634,7 @@
         else if (blues.has(c.name)) { cls += " is-blue"; status = "BLUE PICK"; }
         else if (reds.has(c.name)) { cls += " is-red"; status = "RED PICK"; }
         else if (bans.has(c.name)) { cls += " is-ban"; status = "BANNED"; }
-        return `<button type="button" class="${cls}" data-champ="${c.name}" data-role="${c.role}"><strong>${c.name}</strong><span class="champ-role-tag">${status}</span></button>`;
+        return `<button type="button" class="${cls}" data-champ="${escHtml(c.name)}" data-role="${escHtml(c.role)}"><strong>${escHtml(c.name)}</strong><span class="champ-role-tag">${escHtml(status)}</span></button>`;
       }).join("");
     }
 
@@ -498,10 +643,164 @@
       const reds = parseCsv(document.getElementById("redPicksInput").value);
       const bans = parseCsv(document.getElementById("bansInput").value);
       const locked = new Set((activeScouting && activeScouting.fearless_lockouts.locked_champions) || []);
-      const makeChip = (c, sideCls) => `<span class="chip ${locked.has(c) ? 'locked' : sideCls}">${c}${locked.has(c) ? ' ⚠' : ''}</span>`;
+      const makeChip = (c, sideCls) => `<span class="chip ${locked.has(c) ? 'locked' : sideCls}">${escHtml(c)}${locked.has(c) ? ' ⚠' : ''}</span>`;
       document.getElementById("bluePicksVisual").innerHTML = blues.length ? blues.map(c => makeChip(c, "blue")).join("") : '<span style="font-size:12px;color:var(--muted);">Click champions below to draft</span>';
       document.getElementById("redPicksVisual").innerHTML = reds.length ? reds.map(c => makeChip(c, "red")).join("") : '<span style="font-size:12px;color:var(--muted);">Click champions below to draft</span>';
-      document.getElementById("bansVisual").innerHTML = bans.length ? bans.map(c => `<span class="chip ban">${c}</span>`).join("") : '<span style="font-size:12px;color:var(--muted);">None</span>';
+      document.getElementById("bansVisual").innerHTML = bans.length ? bans.map(c => `<span class="chip ban">${escHtml(c)}</span>`).join("") : '<span style="font-size:12px;color:var(--muted);">None</span>';
+    }
+
+    function renderCompEvaluation(sim) {
+      const blueName = activeScouting ? activeScouting.teams.blue.short_name : "BLUE";
+      const redName = activeScouting ? activeScouting.teams.red.short_name : "RED";
+      const bc = sim.blue_composition;
+      const rc = sim.red_composition;
+      const blueWp = sim.blue_win_prob_pct != null ? sim.blue_win_prob_pct : sim.baseline_win_prob_pct;
+      const redWp = sim.red_win_prob_pct != null ? sim.red_win_prob_pct : +(100 - blueWp).toFixed(1);
+      const deltaFromPrev = +(blueWp - prevBlueWinProb).toFixed(1);
+      prevBlueWinProb = blueWp;
+
+      document.getElementById("wpValue").textContent = `${blueWp}% ${blueName}`;
+      document.getElementById("wpSplitLabel").textContent = `vs ${redWp}% ${redName}`;
+      const dBadge = document.getElementById("wpDeltaBadge");
+      dBadge.textContent = `Δ ${deltaFromPrev >= 0 ? "+" : ""}${deltaFromPrev}%`;
+      dBadge.className = `chip ${deltaFromPrev > 0 ? "ok" : (deltaFromPrev < 0 ? "red" : "blue")}`;
+      document.getElementById("wpBar").style.width = `${blueWp}%`;
+      document.getElementById("wpRedBar").style.width = `${redWp}%`;
+
+      const renderSideBox = (label, colorCls, comp) => {
+        const dp = comp.damage_profile || { physical_pct: 50, magic_pct: 50, hybrid_true_pct: 0 };
+        const syn = (comp.synergy_pairs || []).slice(0, 2);
+        const cnt = (comp.counter_flags || []).slice(0, 2);
+        return `
+          <div class="comp-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px;">
+              <strong style="color:${colorCls};">${escHtml(label)}</strong>
+              <span class="chip ${colorCls === '#7dd3fc' ? 'blue' : 'red'}" style="font-size:10.5px;padding:2px 7px;">${escHtml(comp.archetype_tag || 'Balanced')}</span>
+            </div>
+            <div style="font-size:11px;color:var(--muted);">
+              Damage: <strong style="color:#fdba74;">${dp.physical_pct}% AD</strong> • <strong style="color:#7dd3fc;">${dp.magic_pct}% AP</strong>${dp.hybrid_true_pct ? ` • <strong style="color:#d8b4fe;">${dp.hybrid_true_pct}% Hyb</strong>` : ""}
+            </div>
+            <div class="dmg-bar">
+              <div class="dmg-ad" style="width:${dp.physical_pct}%;"></div>
+              <div class="dmg-ap" style="width:${dp.magic_pct}%;"></div>
+              <div class="dmg-hyb" style="width:${dp.hybrid_true_pct}%;"></div>
+            </div>
+            <div style="font-size:11px;color:#cbd5e1;">
+              Engage <strong>${comp.engage}</strong> • Peel <strong>${comp.peel ?? 50}</strong> • Scaling <strong>${comp.scaling}</strong> • Clear <strong>${comp.push_clear ?? 50}</strong>
+            </div>
+            ${syn.length ? `<div style="font-size:11px;color:#86efac;margin-top:4px;">✦ Synergy: ${syn.map(escHtml).join(" • ")}</div>` : ""}
+            ${cnt.length ? `<div style="font-size:11px;color:#fcd34d;margin-top:2px;">⚔ Matchup: ${cnt.map(escHtml).join(" • ")}</div>` : ""}
+          </div>`;
+      };
+
+      document.getElementById("compBreakdownGrid").innerHTML =
+        renderSideBox(`${blueName} Comp Profile`, "#7dd3fc", bc) +
+        renderSideBox(`${redName} Comp Profile`, "#fcd34d", rc);
+
+      const matchups = sim.lane_matchups || [];
+      document.getElementById("laneMatchupsBar").innerHTML = matchups.length
+        ? `<span style="font-size:11px;color:var(--muted);font-weight:700;">LANE EDGES:</span>` +
+          matchups.map(m => {
+            const cls = m.edge === "BLUE" ? "blue" : (m.edge === "RED" ? "red" : "ban");
+            const tag = m.edge === "OPEN" ? `${m.role}: ${m.blue} vs ${m.red}` : `${m.role}: ${m.blue} vs ${m.red} (${m.edge} ${m.delta >= 0 ? "+" : ""}${m.delta})`;
+            return `<span class="chip ${cls}" style="font-size:11px;">${escHtml(tag)}</span>`;
+          }).join("")
+        : "";
+    }
+
+    function renderNextGameForecast(forecast) {
+      if (!forecast) return;
+      document.getElementById("forecastLockedBadge").textContent =
+        `G${forecast.next_game_number} Lockout: ${forecast.projected_total_locked} Champs (+${forecast.newly_locked_count})`;
+
+      const sideCard = (sideObj, sideColor) => {
+        const riskCls = sideObj.attrition_risk === "CRITICAL" ? "CRITICAL" : (sideObj.attrition_risk === "MEDIUM" ? "MEDIUM" : "LOW");
+        return `
+          <div class="callout ${riskCls}" style="margin-bottom:0;">
+            <div class="callout-tag" style="color:${sideColor};">${escHtml(sideObj.team_name)} • ATTRITION RISK: ${escHtml(sideObj.attrition_risk)}</div>
+            <div class="callout-head" style="font-size:12.5px;">${escHtml(sideObj.headline)}</div>
+            <div class="callout-act">Tightest Roles: ${escHtml(sideObj.weakest_roles)}</div>
+          </div>`;
+      };
+
+      const pinches = (forecast.pinch_ban_targets || []).slice(0, 3).map(p => `
+        <div class="pinch-item">
+          <div>
+            <strong>Pinch ${escHtml(p.target_team)} ${escHtml(p.role)} (${escHtml(p.player)})</strong>
+            <div style="font-size:11px;color:var(--muted);">${escHtml(p.impact)}</div>
+          </div>
+          <div class="chip-wrap">
+            ${p.recommended_bans.map(ch => `<span class="chip locked" style="text-decoration:none;">Ban ${escHtml(ch)}</span>`).join("")}
+          </div>
+        </div>
+      `).join("");
+
+      document.getElementById("nextGameForecastBox").innerHTML = `
+        <div class="forecast-grid">
+          ${sideCard(forecast.blue, "#7dd3fc")}
+          ${sideCard(forecast.red, "#fcd34d")}
+        </div>
+        <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:6px;text-transform:uppercase;">Concrete Game ${forecast.next_game_number} Phase-1 Pinch Ban Targets</div>
+        ${pinches}
+      `;
+    }
+
+    function buildClientBriefMarkdown() {
+      if (!activeScouting || !lastSim) return "";
+      const ts = new Date().toISOString().replace("T", " ").slice(0, 16) + " UTC";
+      const blueName = activeScouting.teams.blue.name;
+      const redName = activeScouting.teams.red.name;
+      const bc = lastSim.blue_composition;
+      const rc = lastSim.red_composition;
+      const fg = lastSim.next_game_forecast;
+      const k = activeScouting.macro_kpis;
+      const lines = [
+        `# Cloud9 Fearless Scout — Bo5 Coach Tactical Brief`,
+        `- **Generated:** ${ts}`,
+        `- **Series:** ${activeScouting.title} (${activeScouting.tournament} • Patch ${activeScouting.patch})`,
+        `- **Active Board:** Game ${lastSim.game_number} • ${lastSim.locked_count} Globally Locked Champions`,
+        `- **Draft Legality:** ${lastSim.legal_draft ? "LEGAL (Hard Fearless Verified)" : "VIOLATION DETECTED"}`,
+        ``,
+        `## 1. Live Win-Probability & Comp Identity`,
+        `- **${blueName} (Blue):** \`${lastSim.blue_win_prob_pct}%\` Win Prob | Archetype: **${bc.archetype_tag}** | Damage: ${bc.damage_profile.physical_pct}% AD / ${bc.damage_profile.magic_pct}% AP / ${bc.damage_profile.hybrid_true_pct}% Hybrid`,
+        `  - Picks: ${lastSim.blue_picks.join(", ") || "None"} | Scores: Early ${bc.early} / Scaling ${bc.scaling} / Engage ${bc.engage} / Peel ${bc.peel} / Waveclear ${bc.push_clear}`,
+        `- **${redName} (Red):** \`${lastSim.red_win_prob_pct}%\` Win Prob | Archetype: **${rc.archetype_tag}** | Damage: ${rc.damage_profile.physical_pct}% AD / ${rc.damage_profile.magic_pct}% AP / ${rc.damage_profile.hybrid_true_pct}% Hybrid`,
+        `  - Picks: ${lastSim.red_picks.join(", ") || "None"} | Scores: Early ${rc.early} / Scaling ${rc.scaling} / Engage ${rc.engage} / Peel ${rc.peel} / Waveclear ${rc.push_clear}`,
+        `- **Current Bans:** ${lastSim.current_bans.join(", ") || "None"}`,
+        ``,
+        `## 2. Top Legal ${lastSim.target_side.toUpperCase()} ${lastSim.target_role} Recommendations`,
+        ...lastSim.recommendations.map((rec, i) =>
+          `${i + 1}. **${rec.champion}** (${rec.damage}, ${rec.archetype.replace("_", " ")}) — Score \`${rec.composite_score}\`, Projected WP \`${rec.projected_win_prob_pct}%\` (${rec.win_prob_delta_pct >= 0 ? "+" : ""}${rec.win_prob_delta_pct}%) — ${rec.reasons.join("; ")}`
+        ),
+        ``,
+        `## 3. Next-Game Hard-Fearless Lockout Forecaster (Game ${fg.next_game_number} What-If)`,
+        `- **Projected Total Lockouts:** ${fg.projected_total_locked} champions (+${fg.newly_locked_count} from Game ${fg.current_game_number})`,
+        `- **${blueName} Outlook (${fg.blue.attrition_risk}):** ${fg.blue.headline}`,
+        `- **${redName} Outlook (${fg.red.attrition_risk}):** ${fg.red.headline}`,
+        `- **Recommended Phase-1 Pinch Bans:**`,
+        ...fg.pinch_ban_targets.map(t =>
+          `  - Target **${t.target_team} ${t.role} (${t.player})**: Ban \`${t.recommended_bans.join(", ")}\` -> ${t.impact}`
+        ),
+        ``,
+        `## 4. Series Macro Scouting Telemetry`,
+        `- Avg GD@15: \`${k.c9_avg_gold_diff_15 >= 0 ? "+" : ""}${k.c9_avg_gold_diff_15}g\` | Voidgrub Share: \`${k.c9_voidgrub_share_pct}%\` | Dragon Share: \`${k.c9_dragon_share_pct}%\` | First Blood: \`${k.c9_first_blood_pct}%\` | Vision: \`${k.c9_vision_per_min}\` vs \`${k.tl_vision_per_min}\` VPM`,
+        ``,
+        `---`,
+        `**Powered by GRID** • MIT Licensed`,
+        `Cloud9 Fearless Scout isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.`
+      ];
+      return lines.join("\n");
+    }
+
+    function openPrintableBrief(mdText) {
+      const safeHtml = escHtml(mdText);
+      const win = window.open("", "_blank");
+      if (!win) {
+        showToast("Pop-up blocked — use Download .md or Copy Markdown instead.");
+        return;
+      }
+      win.document.write(`<!DOCTYPE html><html><head><title>Cloud9 Fearless Coach Tactical Brief</title><style>body{font-family:Inter,system-ui,sans-serif;max-width:860px;margin:28px auto;padding:0 20px;color:#0f172a;line-height:1.55}pre{white-space:pre-wrap;font-family:inherit;font-size:13.5px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:18px}@media print{button{display:none}}</style></head><body><button onclick="window.print()" style="margin-bottom:12px;padding:8px 14px;cursor:pointer;">Print / Save as PDF</button><pre>${safeHtml}</pre></body></html>`);
+      win.document.close();
     }
 
     async function loadHealthAndSeries() {
@@ -514,7 +813,7 @@
       const badge = document.getElementById("dataModeBadge");
       badge.textContent = health.data_mode === "live_grid"
         ? "GRID 2-Stage Live Feed"
-        : "5-Series Offline Bo5 Fixture Mode";
+        : "5-Series Pro-Match Workbench";
 
       const sel = document.getElementById("seriesSelect");
       sel.innerHTML = "";
@@ -526,7 +825,7 @@
       }
       if (sData.series.length) activeSeriesId = sData.series[0].series_id;
       await loadScouting(activeSeriesId);
-      await runSimulation();
+      await runSimulation({ userTriggered: false });
     }
 
     async function loadScouting(seriesId) {
@@ -545,7 +844,6 @@
       sideSel.options[0].text = `Blue Side (${blueName})`;
       sideSel.options[1].text = `Red Side (${redName})`;
 
-      // Auto-reset draft board to clean legal picks for newly chosen series so Game 5 (40 locked) has zero accidental collisions
       const lockedSet = new Set(data.fearless_lockouts.locked_champions);
       if (seriesId === "grid-offline-c9-tl-bo5-2026") {
         document.getElementById("bansInput").value = "Skarner,Rumble,Poppy,Syndra";
@@ -558,6 +856,7 @@
         document.getElementById("redPicksInput").value = legalAvail.slice(6, 8).join(",");
       }
       draftHistory = [];
+      prevBlueWinProb = 50.0;
 
       const k = data.macro_kpis;
       const kpis = [
@@ -568,11 +867,11 @@
         { label: "Fearless Locked Pool", val: `${data.fearless_lockouts.locked_count}`, sub: `Globally unavailable for Game ${data.current_game_number}` },
       ];
       document.getElementById("kpiGrid").innerHTML = kpis.map(x => `
-        <div class="card"><div class="kpi-label">${x.label}</div><div class="kpi-val">${x.val}</div><div class="kpi-sub">${x.sub}</div></div>
+        <div class="card"><div class="kpi-label">${escHtml(x.label)}</div><div class="kpi-val">${escHtml(x.val)}</div><div class="kpi-sub">${escHtml(x.sub)}</div></div>
       `).join("");
 
       document.getElementById("calloutsBox").innerHTML = data.coach_callouts.map(c => `
-        <div class="callout ${c.severity}"><div class="callout-tag">${c.tag} • ${c.severity}</div><div class="callout-head">${c.headline}</div><div class="callout-act">${c.action}</div></div>
+        <div class="callout ${escHtml(c.severity)}"><div class="callout-tag">${escHtml(c.tag)} • ${escHtml(c.severity)}</div><div class="callout-head">${escHtml(c.headline)}</div><div class="callout-act">${escHtml(c.action)}</div></div>
       `).join("");
 
       renderPoolStress(data.pool_stress);
@@ -581,20 +880,20 @@
       document.getElementById("lockCountLabel").textContent = `${data.fearless_lockouts.locked_count} Champions Globally Locked`;
       document.getElementById("lockoutWall").innerHTML = data.fearless_lockouts.locked_by_game.map(g => `
         <div style="margin-bottom:11px;">
-          <div style="font-size:12px;color:var(--muted);margin-bottom:5px;"><strong>Game ${g.game_number}</strong> (Winner: ${g.winner}) — 10 Locked Champions</div>
-          <div class="chip-wrap">${g.champions.map(c => `<span class="chip locked">${c}</span>`).join("")}</div>
+          <div style="font-size:12px;color:var(--muted);margin-bottom:5px;"><strong>Game ${escHtml(g.game_number)}</strong> (Winner: ${escHtml(g.winner)}) — 10 Locked Champions</div>
+          <div class="chip-wrap">${g.champions.map(c => `<span class="chip locked">${escHtml(c)}</span>`).join("")}</div>
         </div>
       `).join("");
 
       const tbody = document.querySelector("#gamesTable tbody");
       tbody.innerHTML = data.games.map(g => `
         <tr>
-          <td><strong>G${g.game_number}</strong></td>
-          <td><span class="chip ${g.winner === blueShort ? 'blue' : 'red'}">${g.winner}</span></td>
-          <td>${g.telemetry.c9_gold_diff_15 >= 0 ? "+" : ""}${g.telemetry.c9_gold_diff_15}</td>
-          <td>${g.telemetry.c9_voidgrubs} - ${g.telemetry.tl_voidgrubs}</td>
-          <td>${g.telemetry.c9_dragons} - ${g.telemetry.tl_dragons}</td>
-          <td>${g.telemetry.c9_jungle_path}</td>
+          <td><strong>G${escHtml(g.game_number)}</strong></td>
+          <td><span class="chip ${g.winner === blueShort ? 'blue' : 'red'}">${escHtml(g.winner)}</span></td>
+          <td>${g.telemetry.c9_gold_diff_15 >= 0 ? "+" : ""}${escHtml(g.telemetry.c9_gold_diff_15)}</td>
+          <td>${escHtml(g.telemetry.c9_voidgrubs)} - ${escHtml(g.telemetry.tl_voidgrubs)}</td>
+          <td>${escHtml(g.telemetry.c9_dragons)} - ${escHtml(g.telemetry.tl_dragons)}</td>
+          <td>${escHtml(g.telemetry.c9_jungle_path)}</td>
         </tr>
       `).join("");
     }
@@ -604,13 +903,14 @@
         const t = stress[side];
         const rows = t.roles.map(r => {
           const color = r.cpsi >= 70 ? "var(--danger)" : (r.cpsi >= 45 ? "var(--tl)" : "var(--ok)");
-          return `<div class="stress-row"><strong>${r.role}</strong><span style="color:var(--muted);">${r.player}</span><div class="bar-track"><div class="bar-fill" style="width:${r.cpsi}%;background:${color};"></div></div><span style="text-align:right;font-weight:700;color:${color};">${r.cpsi}</span></div>`;
+          return `<div class="stress-row"><strong>${escHtml(r.role)}</strong><span style="color:var(--muted);">${escHtml(r.player)}</span><div class="bar-track"><div class="bar-fill" style="width:${Number(r.cpsi) || 0}%;background:${color};"></div></div><span style="text-align:right;font-weight:700;color:${color};">${escHtml(r.cpsi)}</span></div>`;
         }).join("");
-        return `<div style="margin-bottom:13px;"><div style="font-size:12px;font-weight:700;margin-bottom:7px;color:${side === 'blue' ? '#7dd3fc' : '#fcd34d'};">${t.team_name} — Avg CPSI: ${t.avg_cpsi}/100</div>${rows}</div>`;
+        return `<div style="margin-bottom:13px;"><div style="font-size:12px;font-weight:700;margin-bottom:7px;color:${side === 'blue' ? '#7dd3fc' : '#fcd34d'};">${escHtml(t.team_name)} — Avg CPSI: ${escHtml(t.avg_cpsi)}/100</div>${rows}</div>`;
       }).join("");
     }
 
-    async function runSimulation() {
+    async function runSimulation(opts = {}) {
+      const userTriggered = Boolean(opts && opts.userTriggered);
       renderDraftBoardVisual();
       renderChampGrid();
       const payload = {
@@ -630,17 +930,16 @@
       const sim = await res.json();
       lastSim = sim;
 
-      document.getElementById("wpValue").textContent = `${sim.baseline_win_prob_pct}%`;
-      document.getElementById("wpBar").style.width = `${sim.baseline_win_prob_pct}%`;
+      renderCompEvaluation(sim);
       const legalEl = document.getElementById("legalStatus");
       const banner = document.getElementById("violationBanner");
       if (sim.legal_draft) {
-        legalEl.textContent = `Hard Fearless Legal • ${sim.available_role_pool_count} legal ${sim.target_role} candidates remaining`;
+        legalEl.textContent = `✓ Hard Fearless Legal • ${sim.available_role_pool_count} legal ${sim.target_role} picks remaining`;
         legalEl.style.color = "#86efac";
         banner.classList.remove("show");
       } else {
         const bad = sim.violations.map(v => `${v.champion} (${v.reason})`).join(", ");
-        legalEl.textContent = `LOCKOUT VIOLATION DETECTED: ${bad}`;
+        legalEl.textContent = `⛔ VIOLATION: ${bad}`;
         legalEl.style.color = "#fca5a5";
         banner.textContent = `⛔ HARD FEARLESS RULE VIOLATION BLOCKED: ${bad} — Click Undo or pick an unlocked champion.`;
         banner.classList.add("show");
@@ -650,23 +949,44 @@
       if (sim.blue_composition && sim.red_composition) {
         renderRadarSvg(sim.blue_composition, sim.red_composition);
       }
+      if (sim.next_game_forecast) {
+        renderNextGameForecast(sim.next_game_forecast);
+      }
 
       document.getElementById("recommendationsList").innerHTML = sim.recommendations.map((rec, idx) => `
         <div class="rec-card">
           <div class="rec-top">
             <div>
-              <span class="rec-name">#${idx + 1} ${rec.champion}</span>
-              <span class="rec-meta"> • ${rec.role} • ${rec.damage} • ${rec.archetype.replace("_", " ")}</span>
+              <span class="rec-name">#${idx + 1} ${escHtml(rec.champion)}</span>
+              <span class="rec-meta"> • ${escHtml(rec.role)} • ${escHtml(rec.damage)} • ${escHtml(rec.archetype.replace("_", " "))}</span>
             </div>
             <div class="chip-wrap">
-              <span class="chip blue">Score ${rec.composite_score}</span>
-              <span class="chip ${rec.win_prob_delta_pct >= 0 ? 'blue' : 'red'}">WP ${rec.projected_win_prob_pct}% (${rec.win_prob_delta_pct >= 0 ? "+" : ""}${rec.win_prob_delta_pct}%)</span>
-              <button type="button" class="ok-btn" style="padding:3px 8px;font-size:11px;" data-quickdraft="${rec.champion}">Draft +</button>
+              <span class="chip blue">Score ${escHtml(rec.composite_score)}</span>
+              <span class="chip ${rec.win_prob_delta_pct >= 0 ? 'blue' : 'red'}">WP ${escHtml(rec.projected_win_prob_pct)}% (${rec.win_prob_delta_pct >= 0 ? "+" : ""}${escHtml(rec.win_prob_delta_pct)}%)</span>
+              <button type="button" class="ok-btn" style="padding:3px 8px;font-size:11px;" data-quickdraft="${escHtml(rec.champion)}">Draft +</button>
             </div>
           </div>
-          <ul class="rec-reasons">${rec.reasons.map(r => `<li>${r}</li>`).join("")}</ul>
+          <ul class="rec-reasons">${rec.reasons.map(r => `<li>${escHtml(r)}</li>`).join("")}</ul>
         </div>
       `).join("");
+
+      if (document.getElementById("briefDrawer").classList.contains("open")) {
+        document.getElementById("briefPreviewPre").textContent = buildClientBriefMarkdown();
+      }
+
+      if (userTriggered) {
+        const panel = document.getElementById("liveEvalPanel");
+        panel.classList.remove("eval-flash");
+        void panel.offsetWidth;
+        panel.classList.add("eval-flash");
+        panel.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        const bName = activeScouting ? activeScouting.teams.blue.short_name : "Blue";
+        showToast(
+          sim.legal_draft
+            ? `✓ Draft Evaluated — ${bName} ${sim.blue_win_prob_pct}% (${sim.blue_composition.archetype_tag}) • ${sim.available_role_pool_count} legal ${sim.target_role} picks`
+            : `⛔ Lockout Violation Flagged: ${sim.violations.map(v => v.champion).join(", ")}`
+        );
+      }
     }
 
     function applyChampAction(champ, mode) {
@@ -677,7 +997,7 @@
       if (idx >= 0) list.splice(idx, 1);
       else list.push(champ);
       document.getElementById(targetId).value = list.join(",");
-      runSimulation();
+      runSimulation({ userTriggered: true });
     }
 
     document.getElementById("champGrid").addEventListener("click", (e) => {
@@ -710,11 +1030,11 @@
     document.getElementById("seriesSelect").addEventListener("change", async (e) => {
       activeSeriesId = e.target.value;
       await loadScouting(activeSeriesId);
-      await runSimulation();
+      await runSimulation({ userTriggered: true });
     });
-    document.getElementById("sideSelect").addEventListener("change", runSimulation);
-    document.getElementById("roleSelect").addEventListener("change", runSimulation);
-    document.getElementById("simulateBtn").addEventListener("click", runSimulation);
+    document.getElementById("sideSelect").addEventListener("change", () => runSimulation({ userTriggered: true }));
+    document.getElementById("roleSelect").addEventListener("change", () => runSimulation({ userTriggered: true }));
+    document.getElementById("simulateBtn").addEventListener("click", () => runSimulation({ userTriggered: true }));
     document.getElementById("autoPickBtn").addEventListener("click", () => {
       if (lastSim && lastSim.recommendations && lastSim.recommendations.length) {
         applyChampAction(lastSim.recommendations[0].champion, document.getElementById("sideSelect").value);
@@ -731,11 +1051,44 @@
       document.getElementById("bansInput").value = prev.bans;
       document.getElementById("bluePicksInput").value = prev.blue;
       document.getElementById("redPicksInput").value = prev.red;
-      runSimulation();
+      runSimulation({ userTriggered: true });
     });
     document.getElementById("resetDraftBtn").addEventListener("click", async () => {
       await loadScouting(activeSeriesId);
-      await runSimulation();
+      await runSimulation({ userTriggered: true });
+    });
+    document.getElementById("exportBriefBtn").addEventListener("click", () => {
+      const md = buildClientBriefMarkdown();
+      document.getElementById("briefPreviewPre").textContent = md;
+      const drawer = document.getElementById("briefDrawer");
+      drawer.classList.add("open");
+      drawer.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      showToast("📋 Coach Tactical Series Prep Brief generated — download .md, copy, or print!");
+    });
+    document.getElementById("closeBriefBtn").addEventListener("click", () => {
+      document.getElementById("briefDrawer").classList.remove("open");
+    });
+    document.getElementById("downloadBriefMdBtn").addEventListener("click", () => {
+      const md = buildClientBriefMarkdown();
+      const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `cloud9-fearless-brief-${activeSeriesId}-g${lastSim ? lastSim.game_number : 4}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("⬇ Downloaded Coach Tactical Brief (.md)");
+    });
+    document.getElementById("printBriefHtmlBtn").addEventListener("click", () => {
+      openPrintableBrief(buildClientBriefMarkdown());
+    });
+    document.getElementById("copyBriefBtn").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(buildClientBriefMarkdown());
+        showToast("✓ Coach Brief Markdown copied to clipboard!");
+      } catch {
+        showToast("Clipboard unavailable — click Download .md instead.");
+      }
     });
 
     loadHealthAndSeries();

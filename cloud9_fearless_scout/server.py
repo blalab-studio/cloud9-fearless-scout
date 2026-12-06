@@ -11,7 +11,7 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from . import __version__
-from .draft_engine import build_scouting_report, simulate_fearless_draft
+from .draft_engine import build_scouting_report, render_coach_brief_markdown, simulate_fearless_draft
 from .fixtures import CHAMPION_META
 from .grid_client import GridClient
 
@@ -97,6 +97,30 @@ def create_app(grid_client: GridClient | None = None) -> FastAPI:
             )
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+    @app.post("/api/fearless/brief")
+    async def export_brief(req: FearlessSimulateRequest) -> dict[str, Any]:
+        detail = await client.get_series_detail(req.series_id)
+        scouting = build_scouting_report(detail)
+        try:
+            sim = simulate_fearless_draft(
+                series_detail=detail,
+                target_side=req.target_side,
+                target_role=req.target_role,
+                current_bans=req.current_bans,
+                blue_picks=req.blue_picks,
+                red_picks=req.red_picks,
+                extra_prior_picks=req.extra_prior_picks,
+                top_k=req.top_k,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        markdown = render_coach_brief_markdown(scouting, sim)
+        return {
+            "series_id": detail["series_id"],
+            "filename": f"cloud9-fearless-brief-{detail['series_id']}-g{sim['game_number']}.md",
+            "markdown": markdown,
+        }
 
     return app
 

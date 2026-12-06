@@ -1,18 +1,44 @@
-"""Fearless Draft engine & League of Legends macro scouting analytics.
+"""Fearless Draft engine & League of Legends macro scouting analytics (v3 Pro-Coach).
 
 Core Invariant (Hard Fearless Draft):
     Any champion picked by EITHER team in Games 1..(N-1) is globally locked out
-    for the rest of the Bo5 series. All simulations, legality checks, and draft
-    recommendations enforce this rule strictly.
+    for the rest of the Bo5 series. All simulations, legality checks, next-game
+    attrition forecasts, and draft recommendations enforce this rule strictly.
 """
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 from .fixtures import CHAMPION_META
 
 ROLES = ("TOP", "JGL", "MID", "BOT", "SUP")
+
+VERBATIM_RIOT_LEGAL = (
+    "Cloud9 Fearless Scout isn't endorsed by Riot Games and doesn't reflect the views or "
+    "opinions of Riot Games or anyone officially involved in producing or managing Riot Games "
+    "properties. Riot Games, and all associated properties are trademarks or registered "
+    "trademarks of Riot Games, Inc."
+)
+
+_PEEL_ARCHETYPES = {"warden", "disengage", "anti_dive", "utility_engage", "vanguard"}
+_WAVECLEAR_ARCHETYPES = {
+    "control_dps",
+    "control_burst",
+    "control_scaling",
+    "poke_tempo",
+    "roam_zone",
+    "burst_zone",
+    "siege_prio",
+    "lane_prio",
+    "hypercarry",
+    "tempo_clear",
+    "zone_control",
+}
+_DIVE_ARCHETYPES = {"dive", "pick_dive", "skirmish_dive", "hard_engage", "pick_engage", "dive_hyper", "global_follow"}
+_POKE_ARCHETYPES = {"poke_tempo", "safe_poke", "siege_prio", "zone_control", "lane_prio"}
+_SPLIT_ARCHETYPES = {"sidelane", "skirmish", "skirmish_dive", "carry_reset"}
 
 
 def extract_fearless_lockouts(series_detail: dict[str, Any], up_to_game: int | None = None) -> dict[str, Any]:
@@ -197,19 +223,99 @@ def build_scouting_report(series_detail: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def _classify_comp_archetype(metas: list[dict[str, Any]], early: float, scaling: float, engage: float) -> str:
+    if not metas:
+        return "Unassigned"
+    arch_list = [m["archetype"] for m in metas]
+    dive_cnt = sum(1 for a in arch_list if a in _DIVE_ARCHETYPES)
+    poke_cnt = sum(1 for a in arch_list if a in _POKE_ARCHETYPES)
+    split_cnt = sum(1 for a in arch_list if a in _SPLIT_ARCHETYPES)
+    peel_cnt = sum(1 for a in arch_list if a in _PEEL_ARCHETYPES)
+
+    if dive_cnt >= 2 or (engage >= 84 and early >= 77):
+        return "Hard Dive / Engage"
+    if poke_cnt >= 2:
+        return "Poke / Siege"
+    if split_cnt >= 2 and scaling >= 82:
+        return "1-3-1 Split-Push"
+    if peel_cnt >= 1 and scaling >= 83:
+        return "Front-to-Back Scaling"
+    if early >= 83:
+        return "Early Tempo / Pick"
+    return "Front-to-Back Teamfight"
+
+
+def _compute_damage_profile(metas: list[dict[str, Any]]) -> dict[str, int]:
+    if not metas:
+        return {"physical_pct": 50, "magic_pct": 50, "hybrid_true_pct": 0}
+    ad = sum(1 for m in metas if m["damage"] == "AD")
+    ap = sum(1 for m in metas if m["damage"] == "AP")
+    hyb = sum(1 for m in metas if m["damage"] == "HYBRID")
+    n = len(metas)
+    phys_pct = round(100 * ad / n)
+    magic_pct = round(100 * ap / n)
+    hyb_pct = max(0, 100 - phys_pct - magic_pct) if hyb > 0 else 0
+    # Ensure clean 100% total
+    if hyb == 0 and phys_pct + magic_pct != 100:
+        magic_pct = 100 - phys_pct
+    return {"physical_pct": phys_pct, "magic_pct": magic_pct, "hybrid_true_pct": hyb_pct}
+
+
 def _score_composition(picks: list[str], opponent_picks: list[str]) -> dict[str, Any]:
+    empty_profile = {"physical_pct": 50, "magic_pct": 50, "hybrid_true_pct": 0}
     if not picks:
-        return {"early": 50.0, "scaling": 50.0, "engage": 50.0, "synergy_bonus": 0.0, "counter_bonus": 0.0, "damage_balance": 0.0, "total": 50.0}
+        return {
+            "early": 50.0,
+            "scaling": 50.0,
+            "engage": 50.0,
+            "peel": 50.0,
+            "push_clear": 50.0,
+            "synergy_bonus": 0.0,
+            "counter_bonus": 0.0,
+            "damage_balance": 0.0,
+            "damage_profile": empty_profile,
+            "archetype_tag": "Unassigned",
+            "synergy_pairs": [],
+            "counter_flags": [],
+            "total": 50.0,
+        }
 
     metas = [CHAMPION_META[c] for c in picks if c in CHAMPION_META]
     if not metas:
-        return {"early": 50.0, "scaling": 50.0, "engage": 50.0, "synergy_bonus": 0.0, "counter_bonus": 0.0, "damage_balance": 0.0, "total": 50.0}
+        return {
+            "early": 50.0,
+            "scaling": 50.0,
+            "engage": 50.0,
+            "peel": 50.0,
+            "push_clear": 50.0,
+            "synergy_bonus": 0.0,
+            "counter_bonus": 0.0,
+            "damage_balance": 0.0,
+            "damage_profile": empty_profile,
+            "archetype_tag": "Unassigned",
+            "synergy_pairs": [],
+            "counter_flags": [],
+            "total": 50.0,
+        }
 
     early = sum(m["early"] for m in metas) / len(metas)
     scaling = sum(m["scaling"] for m in metas) / len(metas)
     engage = sum(m["engage"] for m in metas) / len(metas)
 
+    peel_scores = [
+        min(96.0, 74.0 + (m["engage"] * 0.22)) if m["archetype"] in _PEEL_ARCHETYPES else (54.0 + m["scaling"] * 0.18)
+        for m in metas
+    ]
+    waveclear_scores = [
+        min(96.0, 76.0 + (m["early"] * 0.20)) if m["archetype"] in _WAVECLEAR_ARCHETYPES else (52.0 + m["early"] * 0.22)
+        for m in metas
+    ]
+    peel = sum(peel_scores) / len(peel_scores)
+    waveclear = sum(waveclear_scores) / len(waveclear_scores)
+
     synergy_hits = 0
+    synergy_pairs: list[str] = []
+    seen_pairs: set[tuple[str, str]] = set()
     for c in picks:
         meta = CHAMPION_META.get(c)
         if not meta:
@@ -217,8 +323,13 @@ def _score_composition(picks: list[str], opponent_picks: list[str]) -> dict[str,
         for ally in picks:
             if ally != c and ally in meta.get("synergy", []):
                 synergy_hits += 1
+                pair = tuple(sorted((c, ally)))
+                if pair not in seen_pairs:
+                    seen_pairs.add(pair)
+                    synergy_pairs.append(f"{pair[0]} + {pair[1]}")
 
     counter_hits = 0
+    counter_flags: list[str] = []
     for c in picks:
         meta = CHAMPION_META.get(c)
         if not meta:
@@ -227,11 +338,15 @@ def _score_composition(picks: list[str], opponent_picks: list[str]) -> dict[str,
             opp_meta = CHAMPION_META.get(opp)
             if opp_meta and c in opp_meta.get("counters", []):
                 counter_hits += 1
+                counter_flags.append(f"{c} counters {opp}")
             if opp in meta.get("counters", []):
                 counter_hits -= 1
+                counter_flags.append(f"{c} pressured by {opp}")
 
     dmg_types = {m["damage"] for m in metas}
     damage_balance = 4.0 if ("AD" in dmg_types and ("AP" in dmg_types or "HYBRID" in dmg_types)) else (-2.5 if len(metas) >= 3 else 0.0)
+    damage_profile = _compute_damage_profile(metas)
+    archetype_tag = _classify_comp_archetype(metas, early, scaling, engage)
 
     synergy_bonus = min(12.0, synergy_hits * 2.5)
     counter_bonus = max(-8.0, min(10.0, counter_hits * 3.0))
@@ -241,10 +356,117 @@ def _score_composition(picks: list[str], opponent_picks: list[str]) -> dict[str,
         "early": round(early, 1),
         "scaling": round(scaling, 1),
         "engage": round(engage, 1),
+        "peel": round(peel, 1),
+        "push_clear": round(waveclear, 1),
         "synergy_bonus": round(synergy_bonus, 1),
         "counter_bonus": round(counter_bonus, 1),
         "damage_balance": round(damage_balance, 1),
+        "damage_profile": damage_profile,
+        "archetype_tag": archetype_tag,
+        "synergy_pairs": synergy_pairs,
+        "counter_flags": counter_flags,
         "total": round(total, 2),
+    }
+
+
+def _compute_lane_matchups(blue_picks: list[str], red_picks: list[str]) -> list[dict[str, Any]]:
+    """Compare Blue vs Red role-by-role lane & skirmish edge when picks occupy the same role."""
+    blue_by_role = {CHAMPION_META[c]["role"]: c for c in blue_picks if c in CHAMPION_META}
+    red_by_role = {CHAMPION_META[c]["role"]: c for c in red_picks if c in CHAMPION_META}
+    matchups: list[dict[str, Any]] = []
+    for role in ROLES:
+        bc = blue_by_role.get(role)
+        rc = red_by_role.get(role)
+        if not bc and not rc:
+            continue
+        if bc and rc:
+            bm, rm = CHAMPION_META[bc], CHAMPION_META[rc]
+            delta = (bm["early"] - rm["early"]) * 0.55 + (bm["scaling"] - rm["scaling"]) * 0.45
+            if bc in rm.get("counters", []):
+                delta += 9.0
+            if rc in bm.get("counters", []):
+                delta -= 9.0
+            edge = "BLUE" if delta >= 3.0 else ("RED" if delta <= -3.0 else "EVEN")
+            matchups.append({"role": role, "blue": bc, "red": rc, "edge": edge, "delta": round(delta, 1)})
+        else:
+            matchups.append({"role": role, "blue": bc or "Open", "red": rc or "Open", "edge": "OPEN", "delta": 0.0})
+    return matchups
+
+
+def forecast_next_game_lockout(
+    series_detail: dict[str, Any],
+    locked_champions: set[str],
+    blue_picks: list[str],
+    red_picks: list[str],
+) -> dict[str, Any]:
+    """Next-Game Hard-Fearless Lockout Forecaster ('What-If Stress Test').
+
+    Simulates committing the current Game N picks permanently to the global Fearless
+    lockout wall and projects remaining S-tier comfort pools & pinch-ban targets for Game N+1.
+    """
+    cur_game = int(series_detail.get("current_game_number", 4))
+    next_game = min(5, cur_game + 1)
+    is_final_game = cur_game >= 5
+    projected_locked = set(locked_champions) | set(blue_picks) | set(red_picks)
+    projected_stress = compute_pool_stress(series_detail, projected_locked)
+
+    def _summarize_side(side: str) -> dict[str, Any]:
+        team_stress = projected_stress[side]
+        roles = team_stress["roles"]
+        sorted_roles = sorted(roles, key=lambda r: (r["remaining_count"], -r["cpsi"]))
+        critical_roles = [r for r in sorted_roles if r["remaining_count"] <= 2]
+        med_roles = [r for r in sorted_roles if r["remaining_count"] == 3]
+        overall_risk = "CRITICAL" if critical_roles else ("MEDIUM" if med_roles else "LOW")
+        weakest = sorted_roles[:2]
+        weakest_desc = ", ".join(f"{r['role']} ({r['player']}: {r['remaining_count']} left)" for r in weakest)
+        headline = (
+            f"Locking current Game {cur_game} picks leaves {team_stress['team_name']} with "
+            f"{weakest[0]['remaining_count']} S-tier comfort pick(s) in {weakest[0]['role']} "
+            f"and {weakest[1]['remaining_count']} in {weakest[1]['role']} "
+            f"for {'post-Game 5 tiebreak/scrim review' if is_final_game else f'Game {next_game}'} "
+            f"(Attrition Risk: {overall_risk})."
+        )
+        return {
+            "team_name": team_stress["team_name"],
+            "short_name": team_stress["short_name"],
+            "avg_cpsi": team_stress["avg_cpsi"],
+            "attrition_risk": overall_risk,
+            "weakest_roles": weakest_desc,
+            "headline": headline,
+            "roles": roles,
+        }
+
+    blue_summary = _summarize_side("blue")
+    red_summary = _summarize_side("red")
+
+    # Recommend concrete Phase-1 pinch bans targeting opponent's tightest role pools
+    pinch_ban_targets: list[dict[str, Any]] = []
+    for side_key, opp_summary in (("blue_bans_against_red", red_summary), ("red_bans_against_blue", blue_summary)):
+        tight_roles = sorted(opp_summary["roles"], key=lambda r: (r["remaining_count"], -r["cpsi"]))
+        for r in tight_roles[:2]:
+            if r["remaining_champions"]:
+                pinch_ban_targets.append(
+                    {
+                        "direction": side_key,
+                        "target_team": opp_summary["short_name"],
+                        "role": r["role"],
+                        "player": r["player"],
+                        "remaining_before_ban": r["remaining_count"],
+                        "recommended_bans": r["remaining_champions"][:2],
+                        "impact": f"Drops {opp_summary['short_name']} {r['role']} to {max(0, r['remaining_count'] - min(2, len(r['remaining_champions'])))} comfort pick(s)",
+                    }
+                )
+
+    return {
+        "current_game_number": cur_game,
+        "next_game_number": next_game,
+        "is_final_game": is_final_game,
+        "current_locked_count": len(locked_champions),
+        "newly_locked_count": len(projected_locked) - len(locked_champions),
+        "projected_total_locked": len(projected_locked),
+        "blue": blue_summary,
+        "red": red_summary,
+        "pinch_ban_targets": pinch_ban_targets,
     }
 
 
@@ -285,9 +507,14 @@ def simulate_fearless_draft(
     ally_picks = blue_list if side == "blue" else red_list
     opp_picks = red_list if side == "blue" else blue_list
 
-    base_ally = _score_composition(ally_picks, opp_picks)
-    base_opp = _score_composition(opp_picks, ally_picks)
-    base_win_prob = round(50.0 + max(-22.0, min(22.0, (base_ally["total"] - base_opp["total"]) * 0.85)), 1)
+    blue_comp = _score_composition(blue_list, red_list)
+    red_comp = _score_composition(red_list, blue_list)
+    base_ally = blue_comp if side == "blue" else red_comp
+    base_opp = red_comp if side == "blue" else blue_comp
+
+    blue_win_prob = round(50.0 + max(-24.0, min(24.0, (blue_comp["total"] - red_comp["total"]) * 0.85)), 1)
+    red_win_prob = round(100.0 - blue_win_prob, 1)
+    base_win_prob = blue_win_prob if side == "blue" else red_win_prob
 
     team_roster = ((series_detail.get("teams") or {}).get(side) or {}).get("roster") or {}
     role_info = team_roster.get(role) or {"player": role, "comfort_pool": []}
@@ -344,6 +571,8 @@ def simulate_fearless_draft(
 
     candidates.sort(key=lambda c: c["composite_score"], reverse=True)
     pool_stress = compute_pool_stress(series_detail, locked_set, bans_set | set(blue_list) | set(red_list))
+    next_game_forecast = forecast_next_game_lockout(series_detail, locked_set, blue_list, red_list)
+    lane_matchups = _compute_lane_matchups(blue_list, red_list)
 
     return {
         "series_id": series_detail["series_id"],
@@ -358,9 +587,70 @@ def simulate_fearless_draft(
         "blue_picks": blue_list,
         "red_picks": red_list,
         "baseline_win_prob_pct": base_win_prob,
-        "blue_composition": _score_composition(blue_list, red_list),
-        "red_composition": _score_composition(red_list, blue_list),
+        "blue_win_prob_pct": blue_win_prob,
+        "red_win_prob_pct": red_win_prob,
+        "blue_composition": blue_comp,
+        "red_composition": red_comp,
+        "lane_matchups": lane_matchups,
         "pool_stress": pool_stress,
+        "next_game_forecast": next_game_forecast,
         "recommendations": candidates[:top_k],
         "available_role_pool_count": len(candidates),
     }
+
+
+def render_coach_brief_markdown(scouting: dict[str, Any], sim: dict[str, Any]) -> str:
+    """Render a timestamped Bo5 Fearless Coach Tactical Brief in clean Markdown."""
+    ts = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    blue_name = scouting["teams"]["blue"]["name"]
+    red_name = scouting["teams"]["red"]["name"]
+    bc = sim["blue_composition"]
+    rc = sim["red_composition"]
+    fg = sim["next_game_forecast"]
+    k = scouting["macro_kpis"]
+
+    lines = [
+        f"# Cloud9 Fearless Scout — Bo5 Coach Tactical Brief",
+        f"- **Generated:** {ts}",
+        f"- **Series:** {scouting['title']} ({scouting['tournament']} • Patch {scouting['patch']})",
+        f"- **Active Board:** Game {sim['game_number']} • {sim['locked_count']} Globally Locked Champions",
+        f"- **Draft Legality:** {'LEGAL (Hard Fearless Verified)' if sim['legal_draft'] else 'VIOLATION DETECTED'}",
+        "",
+        "## 1. Live Win-Probability & Comp Identity",
+        f"- **{blue_name} (Blue):** `{sim['blue_win_prob_pct']}%` Win Prob | Archetype: **{bc['archetype_tag']}** | Damage: {bc['damage_profile']['physical_pct']}% AD / {bc['damage_profile']['magic_pct']}% AP / {bc['damage_profile']['hybrid_true_pct']}% Hybrid",
+        f"  - Picks: {', '.join(sim['blue_picks']) or 'None'} | Scores: Early {bc['early']} / Scaling {bc['scaling']} / Engage {bc['engage']} / Peel {bc['peel']} / Waveclear {bc['push_clear']}",
+        f"- **{red_name} (Red):** `{sim['red_win_prob_pct']}%` Win Prob | Archetype: **{rc['archetype_tag']}** | Damage: {rc['damage_profile']['physical_pct']}% AD / {rc['damage_profile']['magic_pct']}% AP / {rc['damage_profile']['hybrid_true_pct']}% Hybrid",
+        f"  - Picks: {', '.join(sim['red_picks']) or 'None'} | Scores: Early {rc['early']} / Scaling {rc['scaling']} / Engage {rc['engage']} / Peel {rc['peel']} / Waveclear {rc['push_clear']}",
+        f"- **Current Bans:** {', '.join(sim['current_bans']) or 'None'}",
+        "",
+        f"## 2. Top Legal {sim['target_side'].upper()} {sim['target_role']} Recommendations",
+    ]
+    for idx, rec in enumerate(sim["recommendations"][:5], start=1):
+        delta_str = f"{rec['win_prob_delta_pct']:+.1f}%"
+        lines.append(
+            f"{idx}. **{rec['champion']}** ({rec['damage']}, {rec['archetype'].replace('_', ' ')}) — Score `{rec['composite_score']}`, Projected WP `{rec['projected_win_prob_pct']}%` ({delta_str}) — {'; '.join(rec['reasons'])}"
+        )
+
+    lines += [
+        "",
+        f"## 3. Next-Game Hard-Fearless Lockout Forecaster (Game {fg['next_game_number']} What-If)",
+        f"- **Projected Total Lockouts:** {fg['projected_total_locked']} champions (+{fg['newly_locked_count']} from Game {fg['current_game_number']})",
+        f"- **{blue_name} Outlook ({fg['blue']['attrition_risk']}):** {fg['blue']['headline']}",
+        f"- **{red_name} Outlook ({fg['red']['attrition_risk']}):** {fg['red']['headline']}",
+        "- **Recommended Phase-1 Pinch Bans:**",
+    ]
+    for target in fg["pinch_ban_targets"]:
+        lines.append(
+            f"  - Target **{target['target_team']} {target['role']} ({target['player']})**: Ban `{', '.join(target['recommended_bans'])}` -> {target['impact']}"
+        )
+
+    lines += [
+        "",
+        "## 4. Series Macro Scouting Telemetry",
+        f"- Avg GD@15: `{k['c9_avg_gold_diff_15']:+d}g` | Voidgrub Share: `{k['c9_voidgrub_share_pct']}%` | Dragon Share: `{k['c9_dragon_share_pct']}%` | First Blood: `{k['c9_first_blood_pct']}%` | Vision: `{k['c9_vision_per_min']}` vs `{k['tl_vision_per_min']}` VPM",
+        "",
+        "---",
+        "**Powered by GRID** • MIT Licensed",
+        VERBATIM_RIOT_LEGAL,
+    ]
+    return "\n".join(lines)
